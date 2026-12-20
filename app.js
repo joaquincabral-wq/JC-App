@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.0 — entreno + nutrición, offline.
+/* JC App Única V1.1.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.0';
+const VERSION='1.1.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -542,5 +542,5 @@ function render(){
 function switchView(v){view=v;render()}
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 render();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{});let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloaded){reloaded=true;location.reload()}});
 }
