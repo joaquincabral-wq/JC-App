@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.2 — entreno + nutrición, offline.
+/* JC App Única V1.1.3 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.2';
+const VERSION='1.1.3';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -429,8 +429,12 @@ function swapPanel(mealIdx,itemIdx,itemText){
   const orig=macrosFor(parsed.food,parsed.grams);
   const alts=alternativesFor(itemText);
   const basis=equivalenceBasis(parsed.food)==='p'?'misma proteína':equivalenceBasis(parsed.food)==='kcal'?'mismas kcal':'mismos hidratos';
+  const rec=alts.slice().sort((a,b)=>Math.abs(a.macros.kcal-orig.kcal)-Math.abs(b.macros.kcal-orig.kcal))[0];
   return `<div class="swapbox">
-  <p class="muted">Sustituir <b>${esc(itemText)}</b> (${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g). Equivalencias con ${basis}:</p>
+  <p class="muted">Sustituir <b>${esc(itemText)}</b> (${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g).</p>
+  ${rec?`<button class="primary" data-swap-apply="${mealIdx}:${itemIdx}:${esc(rec.label)}">Cambiar por ${rec.grams} g de ${esc(rec.food[1].toLowerCase())}</button>
+  <p class="muted" style="text-align:center">Peso ajustado automáticamente · ${rec.macros.kcal} kcal · P ${rec.macros.p} g · H ${rec.macros.c} g</p>`:''}
+  <p class="muted">Otras opciones con ${basis}:</p>
   <div class="altgrid">${alts.map(a=>`<button class="alt" data-swap-apply="${mealIdx}:${itemIdx}:${esc(a.label)}"><b>${a.grams} g</b><span>${esc(a.food[1])}</span><small>${a.macros.kcal} kcal · P ${a.macros.p} g · H ${a.macros.c} g</small></button>`).join('')}</div>
   <label>O elige cualquier alimento y peso</label>
   <div class="row"><select id="swapFood">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]===parsed.food[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
@@ -456,7 +460,7 @@ function renderNutricion(){
     <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p>
     <ul class="foodlist">${meal[1].map((x,j)=>{
       const sw=swaps[i+':'+j];
-      return `<li><span class="grow">${sw?`<s>${esc(x)}</s><br><b>${esc(sw)}</b>`:esc(x)}</span>
+      return `<li><span class="grow" data-swap-open="${i}:${j}" style="cursor:pointer">${sw?`<s>${esc(x)}</s><br><b>${esc(sw)}</b>`:esc(x)}</span>
       ${sw?`<button class="mini" data-swap-undo="${i}:${j}" aria-label="Deshacer sustitución">↩</button>`:''}
       <button class="mini" data-swap-open="${i}:${j}" aria-label="Sustituir ${esc(x)}">⇄</button></li>
       ${openSwap===i+':'+j?`<li class="swapli">${swapPanel(i,j,sw||x)}</li>`:''}`;
