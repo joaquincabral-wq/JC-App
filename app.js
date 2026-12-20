@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.4 — entreno + nutrición, offline.
+/* JC App Única V1.1.5 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.4';
+const VERSION='1.1.5';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -437,8 +437,8 @@ function swapPanel(mealIdx,itemIdx,itemText){
   <p class="muted" style="text-align:center">Peso ajustado automáticamente · ${rec.macros.kcal} kcal · P ${rec.macros.p} g · H ${rec.macros.c} g</p>`:''}
   <p class="muted">Otras opciones con ${basis}:</p>
   <div class="altgrid">${alts.map(a=>`<button class="alt" data-swap-apply="${mealIdx}:${itemIdx}:${esc(a.label)}"><b>${a.grams} g</b><span>${esc(a.food[1])}</span><small>${a.macros.kcal} kcal · P ${a.macros.p} g · H ${a.macros.c} g</small></button>`).join('')}</div>
-  <label>O elige cualquier alimento y peso</label>
-  <div class="row"><select id="swapFood">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]===parsed.food[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
+  <label>O elige cualquier alimento: la cantidad equivalente se pone sola</label>
+  <div class="row"><select id="swapFood" data-orig-food="${parsed.food[0]}" data-orig-grams="${parsed.grams}">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]===parsed.food[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
   <div class="stepper" style="margin-top:10px"><button id="swapMinus" aria-label="Menos gramos">−</button><input id="swapGrams" inputmode="numeric" value="${parsed.grams}"><button id="swapPlus" aria-label="Más gramos">+</button></div>
   <p class="muted" id="swapPreview"></p>
   <div class="row"><button class="primary" data-swap-custom="${mealIdx}:${itemIdx}">Usar esta sustitución</button><button class="secondary" data-swap-close="1">Cerrar</button></div>
@@ -492,7 +492,7 @@ function renderNutricion(){
   const preview=()=>{const f=foodByKey($('#swapFood')?.value),g=Number($('#swapGrams')?.value)||0,el=$('#swapPreview');
     if(f&&el){const m=macrosFor(f,g);el.textContent=g+' g de '+f[1].toLowerCase()+' ≈ '+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g · G '+m.f+' g'}};
   const sf=$('#swapFood'),sg=$('#swapGrams');
-  if(sf){sf.onchange=preview;sg.oninput=preview;preview();
+  if(sf){sf.onchange=()=>{const from=foodByKey(sf.dataset.origFood),to=foodByKey(sf.value);const eg=equivalentGrams(from,Number(sf.dataset.origGrams),to);if(eg)sg.value=eg;preview()};sg.oninput=preview;preview();
     $('#swapMinus').onclick=()=>{sg.value=Math.max(0,(Number(sg.value)||0)-10);preview()};
     $('#swapPlus').onclick=()=>{sg.value=(Number(sg.value)||0)+10;preview()};}
   const eq=()=>{const a=foodByKey($('#eqFrom').value),b=foodByKey($('#eqTo').value),g=Number($('#eqGrams').value)||0;
