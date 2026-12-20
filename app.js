@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.0.0 — entreno + nutrición, offline.
+/* JC App Única V1.1.0 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.0.0';
+const VERSION='1.1.0';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -94,6 +94,98 @@ MENUS_JUNE.viernes[0][1][2]='40 g crema de arroz ProCao';MENUS_JUNE.viernes[0][1
 MENUS_JUNE.sábado[0][1][3]='30 g pan integral';MENUS_JUNE.sábado[1][1][1]='170 g patata';MENUS_JUNE.sábado[2][1][1]='50 g arándanos';MENUS_JUNE.sábado[3][1][1]='140 g patata';
 MENUS_JUNE.domingo[0][1][0]='30 g avena';MENUS_JUNE.domingo[1][1][1]='45 g arroz en crudo';MENUS_JUNE.domingo[2][1][1]='100 g melocotón';MENUS_JUNE.domingo[3][1][1]='170 g patata';
 const SHOPPING=['Pechuga de pollo','Ternera magra','Merluza','Bacalao','Dorada','Salmón','Huevos','Claras de huevo','Queso fresco batido 0%','Queso cottage','Quark Milsani','Bebida de almendras sin azúcar','Verdura variada','Ensalada','Patata','Batata','Aguacate','Kiwi','Arándanos','Melocotón','Plátano','Avena','Arroz','Pasta','Lentejas cocidas','Garbanzos cocidos','Crema de arroz ProCao','Proteína en polvo','Pistachos','Nueces','AOVE','Pan integral','Pan Wasa Original','Creatina'];
+
+
+/* ---------- alimentos, equivalencias y sustituciones ---------- */
+/* [clave, nombre, grupo, kcal, proteína, hidratos, grasas por 100 g, alias] */
+const FOODS=[
+ ['pollo','Pechuga de pollo','proteina',165,31,0,3.6,['pechuga de pollo']],
+ ['pavo','Pechuga de pavo','proteina',135,29,0,1.5,['pechuga de pavo']],
+ ['lomo_pavo','Lomo de pavo Mercadona','proteina',110,22,2,1.5,['lomo de pavo']],
+ ['ternera','Ternera magra','proteina',170,26,0,7,['ternera magra']],
+ ['lomo','Cinta de lomo','proteina',180,24,0,9,['cinta de lomo']],
+ ['merluza','Merluza','proteina',90,19,0,1.5,['merluza']],
+ ['bacalao','Bacalao','proteina',82,18,0,0.7,['bacalao']],
+ ['dorada','Dorada','proteina',130,20,0,5,['dorada']],
+ ['salmon','Salmón','proteina',208,20,0,13,['salmón','salmon']],
+ ['atun','Atún al natural','proteina',116,26,0,1,['atún','atun']],
+ ['huevo','Huevo','proteina',143,13,1,10,['huevos','huevo']],
+ ['claras','Claras de huevo','proteina',52,11,1,0.2,['claras de huevo','claras']],
+ ['queso_batido','Queso fresco batido 0%','lacteo',57,10,4,0.2,['queso fresco batido']],
+ ['cottage','Queso cottage','lacteo',98,12,3,4,['queso cottage']],
+ ['quark','Quark Milsani bajo en grasas','lacteo',67,12,4,0.2,['quark']],
+ ['proteina_polvo','Proteína en polvo','lacteo',380,76,8,5,['proteína en polvo','proteina en polvo']],
+ ['leche','Leche semidesnatada','lacteo',46,3.4,4.8,1.6,['leche semidesnatada','leche']],
+ ['yogur','Yogur griego 0%','lacteo',59,10,3.6,0.4,['yogur griego','yogur']],
+ ['bebida_almendras','Bebida de almendras sin azúcar','lacteo',15,0.5,0.5,1.1,['bebida de almendras']],
+ ['arroz','Arroz en crudo','hidrato',360,7,79,0.6,['arroz en crudo','arroz']],
+ ['pasta','Pasta en crudo','hidrato',355,13,71,1.5,['pasta en crudo','pasta']],
+ ['avena','Avena','hidrato',379,13,60,7,['avena']],
+ ['crema_arroz','Crema de arroz ProCao','hidrato',360,7,80,1,['crema de arroz']],
+ ['patata','Patata','hidrato',77,2,17,0.1,['patata']],
+ ['batata','Batata','hidrato',86,1.6,20,0.1,['batata']],
+ ['pan_integral','Pan integral','hidrato',247,13,41,4,['pan integral','pan bimbo','pan']],
+ ['wasa','Pan Wasa Original','hidrato',330,10,64,2,['pan wasa']],
+ ['lentejas','Lentejas cocidas','hidrato',116,9,20,0.4,['lentejas']],
+ ['garbanzos','Garbanzos cocidos','hidrato',164,9,27,2.6,['garbanzos']],
+ ['platano','Plátano','fruta',89,1.1,23,0.3,['plátano','platano']],
+ ['kiwi','Kiwi','fruta',61,1.1,15,0.5,['kiwi']],
+ ['arandanos','Arándanos','fruta',57,0.7,14,0.3,['arándanos','arandanos']],
+ ['melocoton','Melocotón','fruta',39,0.9,10,0.3,['melocotón','melocoton']],
+ ['manzana','Manzana','fruta',52,0.3,14,0.2,['manzana']],
+ ['aguacate','Aguacate','grasa',160,2,9,15,['aguacate']],
+ ['aove','AOVE','grasa',884,0,0,100,['aove','aceite de oliva']],
+ ['pistachos','Pistachos','grasa',562,20,28,45,['pistachos']],
+ ['nueces','Nueces','grasa',654,15,14,65,['nueces']],
+ ['almendras','Almendras','grasa',579,21,22,50,['almendras']],
+ ['verdura','Verdura','verdura',30,2,5,0.3,['verdura']],
+ ['ensalada','Ensalada','verdura',20,1.5,3,0.2,['ensalada']]
+];
+const FOOD_BY_KEY=Object.fromEntries(FOODS.map(f=>[f[0],f]));
+function foodByKey(k){return FOOD_BY_KEY[k]||null}
+function matchFood(text){
+  const t=String(text||'').toLowerCase();
+  let best=null,bestLen=0;
+  for(const f of FOODS)for(const a of f[7])if(t.includes(a)&&a.length>bestLen){best=f;bestLen=a.length}
+  return best;
+}
+function parseItem(text){
+  const food=matchFood(text);
+  const m=String(text).match(/(\d+(?:[.,]\d+)?)\s*(g|ml|kg)?/i);
+  let grams=m?Number(m[1].replace(',','.')):0;
+  if(m&&m[2]&&m[2].toLowerCase()==='kg')grams*=1000;
+  if(food&&food[0]==='huevo'&&(!m||!m[2]))grams=(grams||2)*50;
+  if(food&&food[0]==='wasa'&&grams<30&&grams>0&&!/g/i.test(text))grams*=12;
+  return{food,grams,text:String(text)};
+}
+function macrosFor(food,grams){
+  if(!food||!grams)return{kcal:0,p:0,c:0,f:0};
+  const k=grams/100;
+  return{kcal:Math.round(food[3]*k),p:Math.round(food[4]*k*10)/10,c:Math.round(food[5]*k*10)/10,f:Math.round(food[6]*k*10)/10};
+}
+function equivalenceBasis(food){return food[2]==='proteina'||food[2]==='lacteo'?'p':food[2]==='grasa'?'kcal':'c'}
+function equivalentGrams(fromFood,fromGrams,toFood){
+  if(!fromFood||!toFood||!fromGrams)return 0;
+  const basis=equivalenceBasis(fromFood);
+  const idx={kcal:3,p:4,c:5}[basis];
+  if(!toFood[idx])return 0;
+  const target=fromFood[idx]*fromGrams/100;
+  return Math.max(5,Math.round(target/toFood[idx]*100/5)*5);
+}
+function alternativesFor(itemText){
+  const{food,grams}=parseItem(itemText);
+  if(!food||!grams)return[];
+  return FOODS.filter(f=>f[2]===food[2]&&f[0]!==food[0]).map(f=>{
+    const g=equivalentGrams(food,grams,f);
+    return{food:f,grams:g,macros:macrosFor(f,g),label:g+' g '+f[1].toLowerCase()};
+  }).filter(a=>a.grams>0&&a.grams<=700);
+}
+function mealMacros(items){
+  const tot={kcal:0,p:0,c:0,f:0};
+  items.forEach(it=>{const{food,grams}=parseItem(it);const m=macrosFor(food,grams);tot.kcal+=m.kcal;tot.p+=m.p;tot.c+=m.c;tot.f+=m.f});
+  tot.p=Math.round(tot.p);tot.c=Math.round(tot.c);tot.f=Math.round(tot.f);
+  return tot;
+}
 
 function iso(d=new Date()){const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)}
 function dayName(date){return DAYS[new Date(date+'T12:00:00').getDay()]}
@@ -205,7 +297,7 @@ function bestMark(store,names){
   return{weight:best,date};
 }
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -213,7 +305,7 @@ if(typeof module!=='undefined'&&module.exports){
 if(typeof document!=='undefined'){
 const store=storageOf(window);
 const migration=migrate(store);
-let view='hoy',selectedDate=iso(),timer=null;
+let view='hoy',selectedDate=iso(),timer=null,openSwap=null;
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -330,23 +422,78 @@ function renderEntreno(){
     render();
   });
 }
+function swapPanel(mealIdx,itemIdx,itemText){
+  const parsed=parseItem(itemText);
+  if(!parsed.food||!parsed.grams)return `<div class="swapbox"><p class="muted">Este alimento no está en la tabla de equivalencias. Puedes escribir tu sustitución abajo.</p>
+  <div class="row"><input type="text" id="swapCustomText" placeholder="Ej.: 150 g queso cottage"><button class="secondary" data-swap-custom-text="${mealIdx}:${itemIdx}">Usar</button></div></div>`;
+  const orig=macrosFor(parsed.food,parsed.grams);
+  const alts=alternativesFor(itemText);
+  const basis=equivalenceBasis(parsed.food)==='p'?'misma proteína':equivalenceBasis(parsed.food)==='kcal'?'mismas kcal':'mismos hidratos';
+  return `<div class="swapbox">
+  <p class="muted">Sustituir <b>${esc(itemText)}</b> (${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g). Equivalencias con ${basis}:</p>
+  <div class="altgrid">${alts.map(a=>`<button class="alt" data-swap-apply="${mealIdx}:${itemIdx}:${esc(a.label)}"><b>${a.grams} g</b><span>${esc(a.food[1])}</span><small>${a.macros.kcal} kcal · P ${a.macros.p} g · H ${a.macros.c} g</small></button>`).join('')}</div>
+  <label>O elige cualquier alimento y peso</label>
+  <div class="row"><select id="swapFood">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]===parsed.food[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
+  <div class="stepper" style="margin-top:10px"><button id="swapMinus" aria-label="Menos gramos">−</button><input id="swapGrams" inputmode="numeric" value="${parsed.grams}"><button id="swapPlus" aria-label="Más gramos">+</button></div>
+  <p class="muted" id="swapPreview"></p>
+  <div class="row"><button class="primary" data-swap-custom="${mealIdx}:${itemIdx}">Usar esta sustitución</button><button class="secondary" data-swap-close="1">Cerrar</button></div>
+  </div>`;
+}
 function renderNutricion(){
   setTitle('Nutrición',fmtDate(selectedDate));
   const plan=planForDate(selectedDate),t=targetsFor(selectedDate,plan.type),u=unified(store);
-  const meals=menusForDate(selectedDate),st=u.meals[selectedDate]||{};
+  const meals=menusForDate(selectedDate),st=u.meals[selectedDate]||{},swaps=(u.swaps&&u.swaps[selectedDate])||{};
   let html=warnCard()+`<section class="hero"><div class="eyebrow">Objetivo del día</div><h2>${t.kcal?t.kcal.toLocaleString('es-ES')+' kcal':'Día flexible'}</h2>
   <p>Proteína ${t.p} g${t.kcal?' · Hidratos '+t.c+' g · Grasas '+t.f+' g':''}. ${selectedDate>='2027-01-04'?'Proyecto Junio 2027: déficit ligero, ajuste entre semana y findes sociales protegidos.':'Menús de Nutrition V9.17.0.'}</p>
+  <p class="muted">Toca <b>⇄</b> en cualquier alimento para ver equivalencias con pesos, o elige otro alimento y ajusta los gramos.</p>
   <div class="bar"><i style="width:${proteinDone(selectedDate)}%"></i></div><p class="muted">Menú completado: ${proteinDone(selectedDate)} %</p></section>`;
   meals.forEach((meal,i)=>{
     const s=st[i]||{status:'pending',substitute:''};
     const label=s.status==='done'?'HECHA':s.status==='skipped'?'OMITIDA':s.status==='substituted'?'SUSTITUIDA':'PENDIENTE';
-    html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3><ul>${meal[1].map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
-    ${s.substitute?`<p class="muted">Sustitución: ${esc(s.substitute)}</p>`:''}</div><span class="status ${s.status==='done'?'done':s.status==='skipped'?'skipped':''}">${label}</span></div>
-    <div class="row" style="margin-top:14px"><button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Sustituir</button></div></section>`;
+    const effective=meal[1].map((x,j)=>swaps[i+':'+j]||x);
+    const mm=mealMacros(effective);
+    html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
+    <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p>
+    <ul class="foodlist">${meal[1].map((x,j)=>{
+      const sw=swaps[i+':'+j];
+      return `<li><span class="grow">${sw?`<s>${esc(x)}</s><br><b>${esc(sw)}</b>`:esc(x)}</span>
+      ${sw?`<button class="mini" data-swap-undo="${i}:${j}" aria-label="Deshacer sustitución">↩</button>`:''}
+      <button class="mini" data-swap-open="${i}:${j}" aria-label="Sustituir ${esc(x)}">⇄</button></li>
+      ${openSwap===i+':'+j?`<li class="swapli">${swapPanel(i,j,sw||x)}</li>`:''}`;
+    }).join('')}</ul>
+    ${s.substitute?`<p class="muted">Sustitución de comida: ${esc(s.substitute)}</p>`:''}</div><span class="status ${s.status==='done'?'done':s.status==='skipped'?'skipped':''}">${label}</span></div>
+    <div class="row" style="margin-top:14px"><button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
   });
+  html+=`<section class="card"><h3>Calculadora de equivalencias</h3><p class="muted">Tengo un alimento y quiero cambiarlo por otro manteniendo proteína, hidratos o kcal según el tipo.</p>
+  <label>Tengo</label><div class="row"><select id="eqFrom">${FOODS.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select>
+  <input type="number" id="eqGrams" inputmode="numeric" value="180" style="max-width:110px"></div>
+  <label>Quiero</label><select id="eqTo">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]==='merluza'?'selected':''}>${esc(f[1])}</option>`).join('')}</select>
+  <p id="eqResult" style="font-size:20px"></p></section>`;
   html+=`<section class="card"><h3>Lista de la compra</h3><p class="muted">Base semanal de tu menú. Marca lo que ya tengas o hayas comprado.</p>
   ${SHOPPING.map(item=>`<label class="check"><input type="checkbox" data-shop="${esc(item)}" ${u.shopping[item]?'checked':''}><span>${esc(item)}</span></label>`).join('')}</section>`;
   $('#app').innerHTML=html;
+  const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;saveUnified(store,x);openSwap=null;render()};
+  document.querySelectorAll('[data-swap-open]').forEach(b=>b.onclick=()=>{openSwap=openSwap===b.dataset.swapOpen?null:b.dataset.swapOpen;render()});
+  document.querySelectorAll('[data-swap-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.swaps&&x.swaps[selectedDate])delete x.swaps[selectedDate][b.dataset.swapUndo];saveUnified(store,x);render()});
+  document.querySelectorAll('[data-swap-apply]').forEach(b=>b.onclick=()=>{const p=b.dataset.swapApply.split(':');applySwap(p[0]+':'+p[1],p.slice(2).join(':'))});
+  document.querySelectorAll('[data-swap-close]').forEach(b=>b.onclick=()=>{openSwap=null;render()});
+  document.querySelectorAll('[data-swap-custom]').forEach(b=>b.onclick=()=>{
+    const f=foodByKey($('#swapFood').value),g=Math.max(0,Number($('#swapGrams').value)||0);
+    if(!f||!g)return;applySwap(b.dataset.swapCustom,g+' g '+f[1].toLowerCase());
+  });
+  document.querySelectorAll('[data-swap-custom-text]').forEach(b=>b.onclick=()=>{
+    const v=$('#swapCustomText').value.trim();if(v)applySwap(b.dataset.swapCustomText,v);
+  });
+  const preview=()=>{const f=foodByKey($('#swapFood')?.value),g=Number($('#swapGrams')?.value)||0,el=$('#swapPreview');
+    if(f&&el){const m=macrosFor(f,g);el.textContent=g+' g de '+f[1].toLowerCase()+' ≈ '+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g · G '+m.f+' g'}};
+  const sf=$('#swapFood'),sg=$('#swapGrams');
+  if(sf){sf.onchange=preview;sg.oninput=preview;preview();
+    $('#swapMinus').onclick=()=>{sg.value=Math.max(0,(Number(sg.value)||0)-10);preview()};
+    $('#swapPlus').onclick=()=>{sg.value=(Number(sg.value)||0)+10;preview()};}
+  const eq=()=>{const a=foodByKey($('#eqFrom').value),b=foodByKey($('#eqTo').value),g=Number($('#eqGrams').value)||0;
+    const eg=equivalentGrams(a,g,b),m=macrosFor(b,eg),o=macrosFor(a,g);
+    $('#eqResult').innerHTML=g+' g de '+esc(a[1].toLowerCase())+' ('+o.kcal+' kcal · P '+o.p+' g · H '+o.c+' g) ≈ <b>'+eg+' g de '+esc(b[1].toLowerCase())+'</b> ('+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g)';};
+  ['eqFrom','eqTo','eqGrams'].forEach(id=>{const el=document.getElementById(id);el.onchange=eq;el.oninput=eq});eq();
   document.querySelectorAll('[data-meal]').forEach(b=>b.onclick=()=>{
     const[i,status]=b.dataset.meal.split(':'),x=unified(store);x.meals[selectedDate]=x.meals[selectedDate]||{};
     let substitute='';

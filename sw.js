@@ -1,5 +1,5 @@
-const CACHE='jc-app-unica-v1-0-0';
-const ASSETS=['./','./index.html','./styles.css','./app.js?v=1.0.0','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='jc-app-unica-v1-1-0';
+const ASSETS=['./','./index.html','./styles.css?v=1.1.0','./app.js?v=1.1.0','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('jc-app-unica-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
