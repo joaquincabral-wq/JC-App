@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.3 — entreno + nutrición, offline.
+/* JC App Única V1.1.4 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.3';
+const VERSION='1.1.4';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -429,7 +429,8 @@ function swapPanel(mealIdx,itemIdx,itemText){
   const orig=macrosFor(parsed.food,parsed.grams);
   const alts=alternativesFor(itemText);
   const basis=equivalenceBasis(parsed.food)==='p'?'misma proteína':equivalenceBasis(parsed.food)==='kcal'?'mismas kcal':'mismos hidratos';
-  const rec=alts.slice().sort((a,b)=>Math.abs(a.macros.kcal-orig.kcal)-Math.abs(b.macros.kcal-orig.kcal))[0];
+  const PREF={huevo:'claras',claras:'queso_batido',pollo:'pavo',pavo:'pollo',lomo_pavo:'pavo',ternera:'pollo',lomo:'pollo',merluza:'bacalao',bacalao:'merluza',dorada:'merluza',salmon:'dorada',atun:'pollo',queso_batido:'cottage',cottage:'quark',quark:'cottage',yogur:'queso_batido',proteina_polvo:'queso_batido',avena:'crema_arroz',crema_arroz:'avena',arroz:'pasta',pasta:'arroz',patata:'batata',batata:'patata',pan_integral:'wasa',wasa:'pan_integral',lentejas:'garbanzos',garbanzos:'lentejas',kiwi:'manzana',platano:'manzana',arandanos:'kiwi',melocoton:'manzana',manzana:'kiwi',aguacate:'pistachos',aove:'aguacate',pistachos:'nueces',nueces:'almendras',almendras:'nueces',verdura:'ensalada',ensalada:'verdura',leche:'yogur',bebida_almendras:'leche'};
+  const rec=alts.find(a=>a.food[0]===PREF[parsed.food[0]])||alts.slice().sort((a,b)=>Math.abs(a.macros.kcal-orig.kcal)-Math.abs(b.macros.kcal-orig.kcal))[0];
   return `<div class="swapbox">
   <p class="muted">Sustituir <b>${esc(itemText)}</b> (${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g).</p>
   ${rec?`<button class="primary" data-swap-apply="${mealIdx}:${itemIdx}:${esc(rec.label)}">Cambiar por ${rec.grams} g de ${esc(rec.food[1].toLowerCase())}</button>
