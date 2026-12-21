@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.6 — entreno + nutrición, offline.
+/* JC App Única V1.2.7 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.6';
+const VERSION='1.2.7';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -192,7 +192,7 @@ function mealMacros(items){
 const VARIANTS={
  'Prensa':[['Prensa horizontal','Prensa horizontal'],['Sentadilla en multipower','Sentadilla en multipower'],['Sentadilla goblet','Sentadilla goblet']],
  'Hack squat':[['Sentadilla en multipower','Sentadilla en multipower'],['Prensa','Prensa de piernas'],['Sentadilla búlgara','Sentadilla búlgara']],
- 'Hip thrust':[['Puente de glúteo en máquina','Puente de glúteo en máquina'],['Patada de glúteo en máquina','Patada de glúteo en máquina'],['Patada de glúteo en polea','Patada de glúteo en polea'],['Peso muerto rumano con mancuernas','Peso muerto rumano con mancuernas']],
+ 'Hip thrust':[['Puente de glúteo en máquina','Puente de glúteo en máquina'],['Patada de glúteo en máquina','Patada de glúteo en máquina',12,'por pierna'],['Patada de glúteo en polea','Patada de glúteo en polea',12,'por pierna'],['Peso muerto rumano con mancuernas','Peso muerto rumano con mancuernas']],
  'Curl femoral sentado':[['Curl femoral tumbado','Curl femoral tumbado'],['Curl femoral de pie','Curl femoral de pie']],
  'Curl femoral tumbado':[['Curl femoral sentado','Curl femoral sentado'],['Curl femoral de pie','Curl femoral de pie']],
  'Extensión cuádriceps':[['Sentadilla búlgara','Sentadilla búlgara'],['Zancadas con mancuernas','Zancadas con mancuernas'],['Sentadilla goblet','Sentadilla goblet']],
@@ -219,11 +219,11 @@ const VARIANTS={
  'Peso muerto rumano con mancuernas':[['Hip thrust','Hip thrust'],['Curl femoral tumbado','Curl femoral tumbado']],
  'Flexión lateral en polea':[['Crunch en polea','Crunch en polea'],['Plancha lateral','Plancha lateral']]
 };
-function variantsFor(ex){return VARIANTS[ex[0]]||[]}
+function variantsFor(ex,date){const v=VARIANTS[ex[0]]||[];if(date>='2026-12-21'&&date<='2026-12-24')return v.filter(x=>x[0]!=='Peso muerto rumano con mancuernas');return v}
 function effectiveExercise(store,date,ex){
   const u=unified(store),v=u.exVariant&&u.exVariant[date]&&u.exVariant[date][ex[0]];
   if(!v)return ex;
-  return[v[0],v[1],ex[2],ex[3],ex[4],ex[5]];
+  return[v[0],v[1],ex[2],v[2]||ex[3],ex[4],v[3]?((ex[5]?ex[5]+' · ':'')+v[3]):ex[5]];
 }
 
 function iso(d=new Date()){const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)}
@@ -425,10 +425,10 @@ function renderEntreno(){
     <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span>':''}</div>
-    ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series, repeticiones y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
+    ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
     <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button></div>
-    ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} × ${ex[3]} · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
-    <div class="altgrid">${variantsFor(baseEx).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${ex[3]} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
+    ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
+    <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
     <div class="labels"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
@@ -474,9 +474,9 @@ function renderEntreno(){
   document.querySelectorAll('[data-variant-open]').forEach(b=>b.onclick=()=>{captureDrafts();const i=Number(b.dataset.variantOpen);openVariant=openVariant===i?null:i;render()});
   document.querySelectorAll('[data-variant-apply]').forEach(b=>b.onclick=()=>{
     captureDrafts();
-    const[i,rest]=b.dataset.variantApply.split(/:(.+)/);const[key,name]=rest.split('|');
+    const[i,rest]=b.dataset.variantApply.split(/:(.+)/);const[key,name,reps,note]=rest.split('|');
     const x=unified(store);x.exVariant=x.exVariant||{};x.exVariant[selectedDate]=x.exVariant[selectedDate]||{};
-    x.exVariant[selectedDate][plan.ex[Number(i)][0]]=[key,name];saveUnified(store,x);openVariant=null;pendingFocus='[data-ex="'+i+'"]';render();
+    x.exVariant[selectedDate][plan.ex[Number(i)][0]]=[key,name,Number(reps)||undefined,note||undefined];saveUnified(store,x);openVariant=null;pendingFocus='[data-ex="'+i+'"]';render();
   });
   document.querySelectorAll('[data-variant-undo]').forEach(b=>b.onclick=()=>{
     captureDrafts();
