@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.0 — entreno + nutrición, offline.
+/* JC App Única V1.2.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.0';
+const VERSION='1.2.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -344,7 +344,7 @@ if(typeof module!=='undefined'&&module.exports){
 if(typeof document!=='undefined'){
 const store=storageOf(window);
 const migration=migrate(store);
-let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null;
+let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null,lastView=null,pendingFocus=null;
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -476,7 +476,7 @@ function renderEntreno(){
     captureDrafts();
     const[i,rest]=b.dataset.variantApply.split(/:(.+)/);const[key,name]=rest.split('|');
     const x=unified(store);x.exVariant=x.exVariant||{};x.exVariant[selectedDate]=x.exVariant[selectedDate]||{};
-    x.exVariant[selectedDate][plan.ex[Number(i)][0]]=[key,name];saveUnified(store,x);openVariant=null;render();
+    x.exVariant[selectedDate][plan.ex[Number(i)][0]]=[key,name];saveUnified(store,x);openVariant=null;pendingFocus='[data-ex="'+i+'"]';render();
   });
   document.querySelectorAll('[data-variant-undo]').forEach(b=>b.onclick=()=>{
     captureDrafts();
@@ -626,10 +626,14 @@ function renderProgreso(){
   bindBackup();
 }
 function render(){
+  const y=window.scrollY,sameView=view===lastView;
   document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   if(view==='hoy')renderHoy();else if(view==='entreno')renderEntreno();
   else if(view==='nutricion')renderNutricion();else renderProgreso();
-  window.scrollTo(0,0);
+  lastView=view;
+  if(pendingFocus){const el=document.querySelector(pendingFocus);pendingFocus=null;
+    if(el){el.scrollIntoView({block:'center'});return}}
+  window.scrollTo(0,sameView?y:0);
 }
 function switchView(v){view=v;render()}
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
