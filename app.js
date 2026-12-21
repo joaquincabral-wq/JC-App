@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.2 — entreno + nutrición, offline.
+/* JC App Única V1.2.3 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.2';
+const VERSION='1.2.3';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -398,9 +398,9 @@ function renderHoy(){
   bindBackup();
 }
 function stopTimer(){if(timer)clearInterval(timer.interval);timer=null;const el=$('#timerBox');if(el)el.classList.remove('on')}
-function startTimer(sec){
+function startTimer(sec,label){
   stopTimer();let left=sec;const box=$('#timerBox'),num=$('#timerNum');
-  if(!box)return;box.classList.add('on');
+  if(!box)return;box.classList.add('on');const lab=$('#timerLabel');if(lab)lab.textContent=label?'Descanso · '+label:'Descanso';
   const draw=()=>{num.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')};
   draw();timer={interval:setInterval(()=>{left--;if(left<=0){stopTimer();if(navigator.vibrate)navigator.vibrate(250);alert('Descanso terminado')}else draw()},1000)};
 }
@@ -410,7 +410,7 @@ function renderEntreno(){
   let html=warnCard()+`<section class="hero"><div class="eyebrow">${esc(day)} · ${esc(selectedDate)}</div><h2>${esc(plan.title)}</h2>
   <p>${plan.ex.length?'Marca cada serie hecha y el descanso arranca solo. Precarga de tu última sesión registrada.':'Sin gimnasio hoy. Esquí, descanso o actividad suave; cero compensaciones.'}</p>
   <div class="row"><button class="secondary" id="prevDay">← Día anterior</button><button class="secondary" id="todayBtn">Hoy</button><button class="secondary" id="nextDay">Día siguiente →</button></div></section>
-  <div class="timer" id="timerBox"><span class="muted">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
+  <div class="timer" id="timerBox"><span class="muted" id="timerLabel">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
   const u0=unified(store);
   let order=(u0.exOrder&&u0.exOrder[selectedDate])||plan.ex.map((_,i)=>i);
   order=order.filter(i=>plan.ex[i]);plan.ex.forEach((_,i)=>{if(!order.includes(i))order.push(i)});
@@ -491,7 +491,7 @@ function renderEntreno(){
   });
   document.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{
     b.classList.toggle('on');b.textContent=b.classList.contains('on')?'✓':'Hecha';
-    if(b.classList.contains('on'))startTimer(plan.ex[Number(b.dataset.done.split(':')[0])][4]);
+    if(b.classList.contains('on')){const ex=effectiveExercise(store,selectedDate,plan.ex[Number(b.dataset.done.split(':')[0])]);startTimer(ex[4],ex[1])}
   });
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.save),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
