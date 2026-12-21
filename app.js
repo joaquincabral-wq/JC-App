@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.7 — entreno + nutrición, offline.
+/* JC App Única V1.2.8 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.7';
+const VERSION='1.2.8';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -344,7 +344,7 @@ if(typeof module!=='undefined'&&module.exports){
 if(typeof document!=='undefined'){
 const store=storageOf(window);
 const migration=migrate(store);
-let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null,openAdd=null,lastView=null,pendingFocus=null;
+let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null,openAdd=null,expandedDone=new Set(),lastView=null,pendingFocus=null;
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -421,10 +421,16 @@ function renderEntreno(){
     const draft=u0.drafts&&u0.drafts[selectedDate]&&u0.drafts[selectedDate][ex[0]];
     if(draft&&!st.completed)st={...st,...draft,completed:false};
     const last=lastFor(store,ex[0]);
+    if(st.completed&&!expandedDone.has('ex:'+selectedDate+':'+i)){
+      html+=`<section class="exercise done" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
+      <div class="target">${esc((st.weights||[]).join('/')||'-')} kg · ${esc((st.reps||[]).join('/'))} reps${st.rir?' · RIR '+esc(st.rir):''}${st.pain?' · ⚠️ dolor':''}</div></div>
+      <span class="badge">HECHO</span><button class="mini" data-expand="ex:${i}" aria-label="Ver ${esc(ex[1])}">Ver ▾</button></div></section>`;
+      return;
+    }
     html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
     <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
-    ${st.completed?'<span class="badge">HECHO</span>':''}</div>
+    ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}</div>
     ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
     <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button></div>
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
@@ -445,6 +451,8 @@ function renderEntreno(){
   $('#app').innerHTML=html;
   const shift=n=>{const d=new Date(selectedDate+'T12:00:00');d.setDate(d.getDate()+n);selectedDate=iso(d);render()};
   $('#prevDay').onclick=()=>shift(-1);$('#nextDay').onclick=()=>shift(1);
+  document.querySelectorAll('[data-expand]').forEach(btn=>btn.onclick=()=>{const[kind,idx]=btn.dataset.expand.split(':');const key=kind+':'+selectedDate+':'+idx;expandedDone.has(key)?expandedDone.delete(key):expandedDone.add(key);render()});
+
   $('#todayBtn').onclick=()=>{selectedDate=iso();render()};
   document.querySelectorAll('[data-move]').forEach(btn=>btn.onclick=()=>{
     const[pos,dir]=btn.dataset.move.split(':').map(Number);
@@ -503,7 +511,7 @@ function renderEntreno(){
     }
     const state={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
       pain:document.querySelector(`[data-pain="${i}"]`).checked,completed:done.every(Boolean)};
-    storeExercise(store,selectedDate,day,ex,state);
+    storeExercise(store,selectedDate,day,ex,state);expandedDone.delete('ex:'+selectedDate+':'+i);
     const xd=unified(store);if(xd.drafts&&xd.drafts[selectedDate])delete xd.drafts[selectedDate][ex[0]];saveUnified(store,xd);
     const n=readJSON(store,NOTES_KEY,{});n[ex[0]]=document.querySelector(`[data-note="${i}"]`).value;store.setItem(NOTES_KEY,JSON.stringify(n));
     render();
@@ -552,6 +560,13 @@ function renderNutricion(){
     const effective=meal[1].map((x,j)=>omitted[i+':'+j]?null:(qty[i+':'+j]||swaps[i+':'+j]||x)).filter(Boolean).concat(added[i]||[]);
     const mm=mealMacros(effective),mo=mealMacros(meal[1]);
     const dd=(a,b)=>((a-b)>0?'+':'')+(a-b);
+    if((s.status==='done'||s.status==='skipped')&&!expandedDone.has('meal:'+selectedDate+':'+i)){
+      html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
+      <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p></div>
+      <span class="status ${s.status==='done'?'done':'skipped'}">${label}</span>
+      <button class="mini" data-expand="meal:${i}" aria-label="Ver ${esc(meal[0])}">Ver ▾</button></div></section>`;
+      return;
+    }
     html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
     <p class="muted" style="margin:4px 0">Ahora: <b>≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</b><br>
     Original: ≈ ${mo.kcal} kcal · P ${mo.p} g · H ${mo.c} g · G ${mo.f} g${mm.kcal!==mo.kcal||mm.p!==mo.p?`<br>Diferencia: ${dd(mm.kcal,mo.kcal)} kcal · P ${dd(mm.p,mo.p)} g · H ${dd(mm.c,mo.c)} g · G ${dd(mm.f,mo.f)} g`:''}</p>
@@ -578,7 +593,7 @@ function renderNutricion(){
     <p class="muted" id="addPreview"></p>
     <div class="row"><button class="primary" data-add-apply="${i}">Añadir a ${esc(meal[0].toLowerCase())}</button><button class="secondary" data-add-close="1">Cerrar</button></div></div>`:''}
     ${s.substitute?`<p class="muted">Sustitución de comida: ${esc(s.substitute)}</p>`:''}</div><span class="status ${s.status==='done'?'done':s.status==='skipped'?'skipped':''}">${label}</span></div>
-    <div class="row" style="margin-top:14px"><button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
+    <div class="row" style="margin-top:14px">${s.status==='done'||s.status==='skipped'?`<button class="secondary" data-expand="meal:${i}">Contraer ▴</button>`:''}<button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
   });
   html+=`<section class="card"><h3>Calculadora de equivalencias</h3><p class="muted">Tengo un alimento y quiero cambiarlo por otro manteniendo proteína, hidratos o kcal según el tipo.</p>
   <label>Tengo</label><div class="row"><select id="eqFrom">${FOODS.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select>
@@ -638,11 +653,12 @@ function renderNutricion(){
     const eg=equivalentGrams(a,g,b),m=macrosFor(b,eg),o=macrosFor(a,g);
     $('#eqResult').innerHTML=g+' g de '+esc(a[1].toLowerCase())+' ('+o.kcal+' kcal · P '+o.p+' g · H '+o.c+' g) ≈ <b>'+eg+' g de '+esc(b[1].toLowerCase())+'</b> ('+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g)';};
   ['eqFrom','eqTo','eqGrams'].forEach(id=>{const el=document.getElementById(id);el.onchange=eq;el.oninput=eq});eq();
+  document.querySelectorAll('[data-expand]').forEach(btn=>btn.onclick=()=>{const[kind,idx]=btn.dataset.expand.split(':');const key=kind+':'+selectedDate+':'+idx;expandedDone.has(key)?expandedDone.delete(key):expandedDone.add(key);render()});
   document.querySelectorAll('[data-meal]').forEach(b=>b.onclick=()=>{
     const[i,status]=b.dataset.meal.split(':'),x=unified(store);x.meals[selectedDate]=x.meals[selectedDate]||{};
     let substitute='';
     if(status==='substituted'){substitute=prompt('¿Qué has comido en su lugar?','')||'';if(!substitute)return}
-    x.meals[selectedDate][i]={status,substitute};saveUnified(store,x);render();
+    x.meals[selectedDate][i]={status,substitute};saveUnified(store,x);expandedDone.delete('meal:'+selectedDate+':'+i);render();
   });
   document.querySelectorAll('[data-shop]').forEach(c=>c.onchange=()=>{const x=unified(store);x.shopping[c.dataset.shop]=c.checked;saveUnified(store,x)});
 }
