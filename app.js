@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.1 — entreno + nutrición, offline.
+/* JC App Única V1.2.2 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.1';
+const VERSION='1.2.2';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -192,7 +192,7 @@ function mealMacros(items){
 const VARIANTS={
  'Prensa':[['Prensa horizontal','Prensa horizontal'],['Sentadilla en multipower','Sentadilla en multipower'],['Sentadilla goblet','Sentadilla goblet']],
  'Hack squat':[['Sentadilla en multipower','Sentadilla en multipower'],['Prensa','Prensa de piernas'],['Sentadilla búlgara','Sentadilla búlgara']],
- 'Hip thrust':[['Puente de glúteo en máquina','Puente de glúteo en máquina'],['Patada de glúteo en polea','Patada de glúteo en polea'],['Peso muerto rumano con mancuernas','Peso muerto rumano con mancuernas']],
+ 'Hip thrust':[['Puente de glúteo en máquina','Puente de glúteo en máquina'],['Patada de glúteo en máquina','Patada de glúteo en máquina'],['Patada de glúteo en polea','Patada de glúteo en polea'],['Peso muerto rumano con mancuernas','Peso muerto rumano con mancuernas']],
  'Curl femoral sentado':[['Curl femoral tumbado','Curl femoral tumbado'],['Curl femoral de pie','Curl femoral de pie']],
  'Curl femoral tumbado':[['Curl femoral sentado','Curl femoral sentado'],['Curl femoral de pie','Curl femoral de pie']],
  'Extensión cuádriceps':[['Sentadilla búlgara','Sentadilla búlgara'],['Zancadas con mancuernas','Zancadas con mancuernas'],['Sentadilla goblet','Sentadilla goblet']],
