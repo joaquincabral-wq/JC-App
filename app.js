@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.5 — entreno + nutrición, offline.
+/* JC App Única V1.1.6 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.5';
+const VERSION='1.1.6';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -372,10 +372,15 @@ function renderEntreno(){
   <p>${plan.ex.length?'Marca cada serie hecha y el descanso arranca solo. Precarga de tu última sesión registrada.':'Sin gimnasio hoy. Esquí, descanso o actividad suave; cero compensaciones.'}</p>
   <div class="row"><button class="secondary" id="prevDay">← Día anterior</button><button class="secondary" id="todayBtn">Hoy</button><button class="secondary" id="nextDay">Día siguiente →</button></div></section>
   <div class="timer" id="timerBox"><span class="muted">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
-  plan.ex.forEach((ex,i)=>{
+  const u0=unified(store);
+  let order=(u0.exOrder&&u0.exOrder[selectedDate])||plan.ex.map((_,i)=>i);
+  order=order.filter(i=>plan.ex[i]);plan.ex.forEach((_,i)=>{if(!order.includes(i))order.push(i)});
+  order.forEach((i,pos)=>{
+    const ex=plan.ex[i];
     const st=exerciseState(store,selectedDate,day,ex),last=lastFor(store,ex[0]);
-    html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div><h3>${esc(ex[1])}</h3>
+    html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
     <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
+    <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span>':''}</div>
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
     <div class="labels"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>Hecha</span></div>
@@ -394,6 +399,15 @@ function renderEntreno(){
   const shift=n=>{const d=new Date(selectedDate+'T12:00:00');d.setDate(d.getDate()+n);selectedDate=iso(d);render()};
   $('#prevDay').onclick=()=>shift(-1);$('#nextDay').onclick=()=>shift(1);
   $('#todayBtn').onclick=()=>{selectedDate=iso();render()};
+  document.querySelectorAll('[data-move]').forEach(btn=>btn.onclick=()=>{
+    const[pos,dir]=btn.dataset.move.split(':').map(Number);
+    const x=unified(store);x.exOrder=x.exOrder||{};
+    let ord=(x.exOrder[selectedDate]||plan.ex.map((_,i)=>i)).filter(i=>plan.ex[i]);
+    plan.ex.forEach((_,i)=>{if(!ord.includes(i))ord.push(i)});
+    const j=pos+dir;if(j<0||j>=ord.length)return;
+    [ord[pos],ord[j]]=[ord[j],ord[pos]];
+    x.exOrder[selectedDate]=ord;saveUnified(store,x);render();
+  });
   const tp=$('#timerPlus'),ts=$('#timerSkip');
   if(ts)ts.onclick=stopTimer;
   if(tp)tp.onclick=()=>{if(timer){/* suma visual */const n=$('#timerNum');const p=n.textContent.split(':');let left=Number(p[0])*60+Number(p[1])+15;stopTimer();startTimer(left)}};

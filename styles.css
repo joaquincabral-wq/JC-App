@@ -48,3 +48,5 @@ label{display:block;color:var(--muted);margin:12px 0 6px;font-weight:700}
 .alt span{display:block;font-weight:800;margin:2px 0}
 .alt small{color:var(--muted)}
 select{width:100%;background:#0f120f;border:1px solid var(--line);color:var(--text);border-radius:14px;padding:13px;font:inherit}
+
+.movebtns{display:flex;flex-direction:column;gap:6px}.movebtns .mini{padding:6px 12px}.movebtns .mini:disabled{opacity:.3}.exhead .grow{flex:1}
