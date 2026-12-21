@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.3 — entreno + nutrición, offline.
+/* JC App Única V1.2.4 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.3';
+const VERSION='1.2.4';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -344,7 +344,7 @@ if(typeof module!=='undefined'&&module.exports){
 if(typeof document!=='undefined'){
 const store=storageOf(window);
 const migration=migrate(store);
-let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null,lastView=null,pendingFocus=null;
+let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null,openAdd=null,lastView=null,pendingFocus=null;
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -534,7 +534,7 @@ function swapPanel(mealIdx,itemIdx,itemText){
 function renderNutricion(){
   setTitle('Nutrición',fmtDate(selectedDate));
   const plan=planForDate(selectedDate),t=targetsFor(selectedDate,plan.type),u=unified(store);
-  const meals=menusForDate(selectedDate),st=u.meals[selectedDate]||{},swaps=(u.swaps&&u.swaps[selectedDate])||{};
+  const meals=menusForDate(selectedDate),st=u.meals[selectedDate]||{},swaps=(u.swaps&&u.swaps[selectedDate])||{},omitted=(u.omitted&&u.omitted[selectedDate])||{},added=(u.added&&u.added[selectedDate])||{};
   let html=warnCard()+`<section class="hero"><div class="eyebrow">Objetivo del día</div><h2>${t.kcal?t.kcal.toLocaleString('es-ES')+' kcal':'Día flexible'}</h2>
   <p>Proteína ${t.p} g${t.kcal?' · Hidratos '+t.c+' g · Grasas '+t.f+' g':''}. ${selectedDate>='2027-01-04'?'Proyecto Junio 2027: déficit ligero, ajuste entre semana y findes sociales protegidos.':'Menús de Nutrition V9.17.0.'}</p>
   <p class="muted">Toca <b>⇄</b> en cualquier alimento para ver equivalencias con pesos, o elige otro alimento y ajusta los gramos.</p>
@@ -542,17 +542,29 @@ function renderNutricion(){
   meals.forEach((meal,i)=>{
     const s=st[i]||{status:'pending',substitute:''};
     const label=s.status==='done'?'HECHA':s.status==='skipped'?'OMITIDA':s.status==='substituted'?'SUSTITUIDA':'PENDIENTE';
-    const effective=meal[1].map((x,j)=>swaps[i+':'+j]||x);
+    const effective=meal[1].map((x,j)=>omitted[i+':'+j]?null:(swaps[i+':'+j]||x)).filter(Boolean).concat(added[i]||[]);
     const mm=mealMacros(effective);
     html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
     <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p>
     <ul class="foodlist">${meal[1].map((x,j)=>{
-      const sw=swaps[i+':'+j];
+      const sw=swaps[i+':'+j],om=omitted[i+':'+j];
+      if(om)return `<li><span class="grow"><s>${esc(sw||x)}</s> <span class="muted">omitido</span></span>
+      <button class="mini" data-omit-undo="${i}:${j}" aria-label="Recuperar ${esc(x)}">↩</button></li>`;
       return `<li><span class="grow" data-swap-open="${i}:${j}" style="cursor:pointer">${sw?`<s>${esc(x)}</s><br><b>${esc(sw)}</b>`:esc(x)}</span>
       ${sw?`<button class="mini" data-swap-undo="${i}:${j}" aria-label="Deshacer sustitución">↩</button>`:''}
-      <button class="mini" data-swap-open="${i}:${j}" aria-label="Sustituir ${esc(x)}">⇄</button></li>
+      <button class="mini" data-swap-open="${i}:${j}" aria-label="Sustituir ${esc(x)}">⇄</button>
+      <button class="mini" data-omit="${i}:${j}" aria-label="Omitir ${esc(x)}">✕</button></li>
       ${openSwap===i+':'+j?`<li class="swapli">${swapPanel(i,j,sw||x)}</li>`:''}`;
-    }).join('')}</ul>
+    }).join('')}
+    ${(added[i]||[]).map((x,k)=>`<li><span class="grow"><b>${esc(x)}</b> <span class="muted">añadido</span></span>
+    <button class="mini" data-added-remove="${i}:${k}" aria-label="Quitar ${esc(x)}">✕</button></li>`).join('')}
+    </ul>
+    <div class="row" style="margin-top:10px"><button class="secondary" data-add-open="${i}">＋ Añadir alimento</button></div>
+    ${openAdd===i?`<div class="swapbox"><label>Alimento nuevo</label>
+    <select id="addFood">${FOODS.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select>
+    <div class="stepper" style="margin-top:10px"><button id="addMinus" aria-label="Menos gramos">−</button><input id="addGrams" inputmode="numeric" value="100"><button id="addPlus" aria-label="Más gramos">+</button></div>
+    <p class="muted" id="addPreview"></p>
+    <div class="row"><button class="primary" data-add-apply="${i}">Añadir a ${esc(meal[0].toLowerCase())}</button><button class="secondary" data-add-close="1">Cerrar</button></div></div>`:''}
     ${s.substitute?`<p class="muted">Sustitución de comida: ${esc(s.substitute)}</p>`:''}</div><span class="status ${s.status==='done'?'done':s.status==='skipped'?'skipped':''}">${label}</span></div>
     <div class="row" style="margin-top:14px"><button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
   });
@@ -565,6 +577,24 @@ function renderNutricion(){
   ${SHOPPING.map(item=>`<label class="check"><input type="checkbox" data-shop="${esc(item)}" ${u.shopping[item]?'checked':''}><span>${esc(item)}</span></label>`).join('')}</section>`;
   $('#app').innerHTML=html;
   const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;saveUnified(store,x);openSwap=null;render()};
+  document.querySelectorAll('[data-omit]').forEach(b=>b.onclick=()=>{const x=unified(store);x.omitted=x.omitted||{};x.omitted[selectedDate]=x.omitted[selectedDate]||{};x.omitted[selectedDate][b.dataset.omit]=true;saveUnified(store,x);openSwap=null;render()});
+  document.querySelectorAll('[data-omit-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.omitted&&x.omitted[selectedDate])delete x.omitted[selectedDate][b.dataset.omitUndo];saveUnified(store,x);render()});
+  document.querySelectorAll('[data-added-remove]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.addedRemove.split(':').map(Number);const x=unified(store);if(x.added&&x.added[selectedDate]&&x.added[selectedDate][i])x.added[selectedDate][i].splice(k,1);saveUnified(store,x);render()});
+  document.querySelectorAll('[data-add-open]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.addOpen);openAdd=openAdd===i?null:i;render()});
+  document.querySelectorAll('[data-add-close]').forEach(b=>b.onclick=()=>{openAdd=null;render()});
+  document.querySelectorAll('[data-add-apply]').forEach(b=>b.onclick=()=>{
+    const f=foodByKey($('#addFood').value),g=Math.max(0,Number($('#addGrams').value)||0);if(!f||!g)return;
+    const x=unified(store);x.added=x.added||{};x.added[selectedDate]=x.added[selectedDate]||{};
+    x.added[selectedDate][b.dataset.addApply]=x.added[selectedDate][b.dataset.addApply]||[];
+    x.added[selectedDate][b.dataset.addApply].push(g+' g '+f[1].toLowerCase());
+    saveUnified(store,x);openAdd=null;render();
+  });
+  const addPreview=()=>{const f=foodByKey($('#addFood')?.value),g=Number($('#addGrams')?.value)||0,el=$('#addPreview');
+    if(f&&el){const m=macrosFor(f,g);el.textContent=g+' g de '+f[1].toLowerCase()+' ≈ '+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g · G '+m.f+' g'}};
+  const af=$('#addFood'),ag=$('#addGrams');
+  if(af){af.onchange=addPreview;ag.oninput=addPreview;addPreview();
+    $('#addMinus').onclick=()=>{ag.value=Math.max(0,(Number(ag.value)||0)-10);addPreview()};
+    $('#addPlus').onclick=()=>{ag.value=(Number(ag.value)||0)+10;addPreview()};}
   document.querySelectorAll('[data-swap-open]').forEach(b=>b.onclick=()=>{openSwap=openSwap===b.dataset.swapOpen?null:b.dataset.swapOpen;render()});
   document.querySelectorAll('[data-swap-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.swaps&&x.swaps[selectedDate])delete x.swaps[selectedDate][b.dataset.swapUndo];saveUnified(store,x);render()});
   document.querySelectorAll('[data-swap-apply]').forEach(b=>b.onclick=()=>{const p=b.dataset.swapApply.split(':');applySwap(p[0]+':'+p[1],p.slice(2).join(':'))});
