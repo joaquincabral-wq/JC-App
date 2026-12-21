@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.1.6 — entreno + nutrición, offline.
+/* JC App Única V1.2.0 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.1.6';
+const VERSION='1.2.0';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -187,6 +187,45 @@ function mealMacros(items){
   return tot;
 }
 
+
+/* Variantes por patrón: [clave histórica propia, nombre visible] */
+const VARIANTS={
+ 'Prensa':[['Prensa horizontal','Prensa horizontal'],['Sentadilla en multipower','Sentadilla en multipower'],['Sentadilla goblet','Sentadilla goblet']],
+ 'Hack squat':[['Sentadilla en multipower','Sentadilla en multipower'],['Prensa','Prensa de piernas'],['Sentadilla búlgara','Sentadilla búlgara']],
+ 'Hip thrust':[['Puente de glúteo en máquina','Puente de glúteo en máquina'],['Patada de glúteo en polea','Patada de glúteo en polea'],['Peso muerto rumano con mancuernas','Peso muerto rumano con mancuernas']],
+ 'Curl femoral sentado':[['Curl femoral tumbado','Curl femoral tumbado'],['Curl femoral de pie','Curl femoral de pie']],
+ 'Curl femoral tumbado':[['Curl femoral sentado','Curl femoral sentado'],['Curl femoral de pie','Curl femoral de pie']],
+ 'Extensión cuádriceps':[['Sentadilla búlgara','Sentadilla búlgara'],['Zancadas con mancuernas','Zancadas con mancuernas'],['Sentadilla goblet','Sentadilla goblet']],
+ 'Gemelos en máquina':[['Gemelos sentado','Gemelos sentado'],['Gemelos de pie con mancuernas','Gemelos de pie con mancuernas']],
+ 'Gemelos sentado':[['Gemelos en máquina','Gemelos en máquina'],['Gemelos de pie con mancuernas','Gemelos de pie con mancuernas']],
+ 'Elevación de rodillas en silla romana':[['Crunch en polea','Crunch en polea'],['Rueda abdominal','Rueda abdominal']],
+ 'Press de banca plano con barra':[['Press plano mancuernas','Press plano con mancuernas'],['Press en máquina convergente','Press en máquina convergente'],['Fondos en paralelas','Fondos en paralelas']],
+ 'Press inclinado mancuernas':[['Press inclinado en multipower','Press inclinado en multipower'],['Press inclinado en máquina','Press inclinado en máquina']],
+ 'Press plano mancuernas':[['Press de banca plano con barra','Press de banca plano con barra'],['Press en máquina convergente','Press en máquina convergente']],
+ 'Press militar máquina/Smith':[['Press militar con mancuernas','Press militar con mancuernas'],['Press de hombro en máquina','Press de hombro en máquina']],
+ 'Elevaciones laterales':[['Elevaciones laterales con mancuernas','Elevaciones laterales con mancuernas'],['Elevaciones laterales en máquina','Elevaciones laterales en máquina']],
+ 'Reverse peck-deck':[['Pájaros en polea','Pájaros en polea'],['Face pull','Face pull']],
+ 'Tríceps cuerda':[['Tríceps con barra en polea','Tríceps con barra en polea'],['Fondos en máquina','Fondos en máquina']],
+ 'Tríceps sobre cabeza':[['Tríceps tras nuca con mancuerna','Tríceps tras nuca con mancuerna'],['Tríceps cuerda','Tríceps cuerda']],
+ 'Crunch en polea':[['Crunch en máquina','Crunch en máquina'],['Rueda abdominal','Rueda abdominal']],
+ 'Jalón pronado abierto':[['Jalón neutro/cerrado','Jalón neutro o cerrado'],['Dominadas asistidas','Dominadas asistidas'],['Jalón en máquina','Jalón en máquina']],
+ 'Jalón neutro/cerrado':[['Jalón pronado abierto','Jalón pronado abierto'],['Dominadas asistidas','Dominadas asistidas']],
+ 'Remo con pecho apoyado':[['Remo en polea sentado','Remo en polea sentado'],['Remo con mancuerna','Remo con mancuerna'],['Remo en máquina','Remo en máquina']],
+ 'Jalón brazos rectos':[['Pullover en máquina','Pullover en máquina'],['Jalón pronado abierto','Jalón pronado abierto']],
+ 'Curl inclinado':[['Curl con mancuernas','Curl con mancuernas'],['Curl en polea con barra','Curl en polea con barra']],
+ 'Curl bíceps':[['Curl con mancuernas','Curl con mancuernas'],['Curl en polea con barra','Curl en polea con barra']],
+ 'Curl martillo':[['Curl martillo en polea','Curl martillo en polea'],['Curl con mancuernas','Curl con mancuernas']],
+ 'Rueda abdominal':[['Crunch en polea','Crunch en polea'],['Elevación de rodillas en silla romana','Elevación de rodillas en silla romana']],
+ 'Peso muerto rumano con mancuernas':[['Hip thrust','Hip thrust'],['Curl femoral tumbado','Curl femoral tumbado']],
+ 'Flexión lateral en polea':[['Crunch en polea','Crunch en polea'],['Plancha lateral','Plancha lateral']]
+};
+function variantsFor(ex){return VARIANTS[ex[0]]||[]}
+function effectiveExercise(store,date,ex){
+  const u=unified(store),v=u.exVariant&&u.exVariant[date]&&u.exVariant[date][ex[0]];
+  if(!v)return ex;
+  return[v[0],v[1],ex[2],ex[3],ex[4],ex[5]];
+}
+
 function iso(d=new Date()){const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)}
 function dayName(date){return DAYS[new Date(date+'T12:00:00').getDay()]}
 function isReentry(date){return date>='2027-01-04'&&date<='2027-01-10'}
@@ -297,7 +336,7 @@ function bestMark(store,names){
   return{weight:best,date};
 }
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -305,7 +344,7 @@ if(typeof module!=='undefined'&&module.exports){
 if(typeof document!=='undefined'){
 const store=storageOf(window);
 const migration=migrate(store);
-let view='hoy',selectedDate=iso(),timer=null,openSwap=null;
+let view='hoy',selectedDate=iso(),timer=null,openSwap=null,openVariant=null;
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -376,12 +415,20 @@ function renderEntreno(){
   let order=(u0.exOrder&&u0.exOrder[selectedDate])||plan.ex.map((_,i)=>i);
   order=order.filter(i=>plan.ex[i]);plan.ex.forEach((_,i)=>{if(!order.includes(i))order.push(i)});
   order.forEach((i,pos)=>{
-    const ex=plan.ex[i];
-    const st=exerciseState(store,selectedDate,day,ex),last=lastFor(store,ex[0]);
+    const baseEx=plan.ex[i],ex=effectiveExercise(store,selectedDate,baseEx);
+    const isVariant=ex[0]!==baseEx[0];
+    let st=exerciseState(store,selectedDate,day,ex);
+    const draft=u0.drafts&&u0.drafts[selectedDate]&&u0.drafts[selectedDate][ex[0]];
+    if(draft&&!st.completed)st={...st,...draft,completed:false};
+    const last=lastFor(store,ex[0]);
     html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
     <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span>':''}</div>
+    ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series, repeticiones y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
+    <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button></div>
+    ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} × ${ex[3]} · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
+    <div class="altgrid">${variantsFor(baseEx).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${ex[3]} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
     <div class="labels"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
@@ -411,6 +458,31 @@ function renderEntreno(){
   const tp=$('#timerPlus'),ts=$('#timerSkip');
   if(ts)ts.onclick=stopTimer;
   if(tp)tp.onclick=()=>{if(timer){/* suma visual */const n=$('#timerNum');const p=n.textContent.split(':');let left=Number(p[0])*60+Number(p[1])+15;stopTimer();startTimer(left)}};
+  const captureDrafts=()=>{
+    const x=unified(store);x.drafts=x.drafts||{};x.drafts[selectedDate]=x.drafts[selectedDate]||{};
+    order.forEach(i=>{
+      const ex=effectiveExercise(store,selectedDate,plan.ex[i]);
+      const weights=[],reps=[],done=[];
+      for(let s=0;s<ex[2];s++){
+        const w=document.querySelector(`[data-weight="${i}:${s}"]`),r=document.querySelector(`[data-rep="${i}:${s}"]`),d=document.querySelector(`[data-done="${i}:${s}"]`);
+        if(!w)return;weights.push(w.value.trim());reps.push(Number(r.value)||0);done.push(d.classList.contains('on'));
+      }
+      x.drafts[selectedDate][ex[0]]={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),pain:document.querySelector(`[data-pain="${i}"]`).checked};
+    });
+    saveUnified(store,x);
+  };
+  document.querySelectorAll('[data-variant-open]').forEach(b=>b.onclick=()=>{captureDrafts();const i=Number(b.dataset.variantOpen);openVariant=openVariant===i?null:i;render()});
+  document.querySelectorAll('[data-variant-apply]').forEach(b=>b.onclick=()=>{
+    captureDrafts();
+    const[i,rest]=b.dataset.variantApply.split(/:(.+)/);const[key,name]=rest.split('|');
+    const x=unified(store);x.exVariant=x.exVariant||{};x.exVariant[selectedDate]=x.exVariant[selectedDate]||{};
+    x.exVariant[selectedDate][plan.ex[Number(i)][0]]=[key,name];saveUnified(store,x);openVariant=null;render();
+  });
+  document.querySelectorAll('[data-variant-undo]').forEach(b=>b.onclick=()=>{
+    captureDrafts();
+    const x=unified(store);if(x.exVariant&&x.exVariant[selectedDate])delete x.exVariant[selectedDate][plan.ex[Number(b.dataset.variantUndo)][0]];
+    saveUnified(store,x);render();
+  });
   document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
     const[i,s,kind,delta]=b.dataset.step.split(':');
     const input=document.querySelector(kind==='w'?`[data-weight="${i}:${s}"]`:`[data-rep="${i}:${s}"]`);
@@ -422,7 +494,7 @@ function renderEntreno(){
     if(b.classList.contains('on'))startTimer(plan.ex[Number(b.dataset.done.split(':')[0])][4]);
   });
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
-    const i=Number(b.dataset.save),ex=plan.ex[i];
+    const i=Number(b.dataset.save),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
     const weights=[],reps=[],done=[];
     for(let s=0;s<ex[2];s++){
       weights.push(document.querySelector(`[data-weight="${i}:${s}"]`).value.trim());
@@ -432,6 +504,7 @@ function renderEntreno(){
     const state={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
       pain:document.querySelector(`[data-pain="${i}"]`).checked,completed:done.every(Boolean)};
     storeExercise(store,selectedDate,day,ex,state);
+    const xd=unified(store);if(xd.drafts&&xd.drafts[selectedDate])delete xd.drafts[selectedDate][ex[0]];saveUnified(store,xd);
     const n=readJSON(store,NOTES_KEY,{});n[ex[0]]=document.querySelector(`[data-note="${i}"]`).value;store.setItem(NOTES_KEY,JSON.stringify(n));
     render();
   });
