@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.8 — entreno + nutrición, offline.
+/* JC App Única V1.3.0 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.8';
+const VERSION='1.3.0';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -93,6 +93,19 @@ MENUS_JUNE.jueves[0][1][0]='40 g avena';MENUS_JUNE.jueves[1][1][1]='30 g pan int
 MENUS_JUNE.viernes[0][1][2]='40 g crema de arroz ProCao';MENUS_JUNE.viernes[0][1][4]='80 g plátano';MENUS_JUNE.viernes[1][1][1]='40 g pan integral';MENUS_JUNE.viernes[4][1][1]='220 g patata';
 MENUS_JUNE.sábado[0][1][3]='30 g pan integral';MENUS_JUNE.sábado[1][1][1]='170 g patata';MENUS_JUNE.sábado[2][1][1]='50 g arándanos';MENUS_JUNE.sábado[3][1][1]='140 g patata';
 MENUS_JUNE.domingo[0][1][0]='30 g avena';MENUS_JUNE.domingo[1][1][1]='45 g arroz en crudo';MENUS_JUNE.domingo[2][1][1]='100 g melocotón';MENUS_JUNE.domingo[3][1][1]='170 g patata';
+
+const STATE_YIELD={ // gramos en cada estado por 100 g de referencia del menú
+ pollo:[105,100,72],pavo:[105,100,72],lomo_pavo:[105,100,75],ternera:[105,100,70],lomo:[105,100,72],
+ merluza:[108,100,80],bacalao:[108,100,80],dorada:[108,100,78],salmon:[105,100,82],atun:[105,100,78],
+ arroz:[null,100,260],pasta:[null,100,220],avena:[null,100,300],crema_arroz:[null,100,300],
+ patata:[100,100,95],batata:[100,100,92],lentejas:[100,42,100],garbanzos:[100,42,100],
+ verdura:[100,100,85],ensalada:[null,100,85]};
+const STATE_NAMES=['congelado','crudo','cocinado'];
+function stateConvert(key,grams,fromState){
+  const y=STATE_YIELD[key];if(!y||!y[fromState])return null;
+  const ref=grams/y[fromState]*100;
+  return y.map(v=>v?Math.round(ref*v/100/5)*5:null);
+}
 const SHOPPING=['Pechuga de pollo','Ternera magra','Merluza','Bacalao','Dorada','Salmón','Huevos','Claras de huevo','Queso fresco batido 0%','Queso cottage','Quark Milsani','Bebida de almendras sin azúcar','Verdura variada','Ensalada','Patata','Batata','Aguacate','Kiwi','Arándanos','Melocotón','Plátano','Avena','Arroz','Pasta','Lentejas cocidas','Garbanzos cocidos','Crema de arroz ProCao','Proteína en polvo','Pistachos','Nueces','AOVE','Pan integral','Pan Wasa Original','Creatina'];
 
 
@@ -336,7 +349,7 @@ function bestMark(store,names){
   return{weight:best,date};
 }
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,STATE_YIELD,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -398,11 +411,20 @@ function renderHoy(){
   bindBackup();
 }
 function stopTimer(){if(timer)clearInterval(timer.interval);timer=null;const el=$('#timerBox');if(el)el.classList.remove('on')}
+function drawTimer(){
+  if(!timer)return;const box=$('#timerBox'),num=$('#timerNum'),lab=$('#timerLabel');if(!box||!num)return;
+  const left=Math.max(0,Math.ceil((timer.endsAt-Date.now())/1000));
+  box.classList.add('on');if(lab)lab.textContent=timer.label?'Descanso · '+timer.label:'Descanso';
+  num.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
 function startTimer(sec,label){
-  stopTimer();let left=sec;const box=$('#timerBox'),num=$('#timerNum');
-  if(!box)return;box.classList.add('on');const lab=$('#timerLabel');if(lab)lab.textContent=label?'Descanso · '+label:'Descanso';
-  const draw=()=>{num.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')};
-  draw();timer={interval:setInterval(()=>{left--;if(left<=0){stopTimer();if(navigator.vibrate)navigator.vibrate(250);alert('Descanso terminado')}else draw()},1000)};
+  stopTimer();
+  timer={endsAt:Date.now()+sec*1000,label:label||'',interval:setInterval(()=>{
+    if(!timer)return;
+    if(Date.now()>=timer.endsAt){stopTimer();if(navigator.vibrate)navigator.vibrate(250);alert('Descanso terminado')}
+    else drawTimer();
+  },500)};
+  drawTimer();
 }
 function renderEntreno(){
   setTitle('Entreno',fmtDate(selectedDate));
@@ -454,6 +476,7 @@ function renderEntreno(){
   document.querySelectorAll('[data-expand]').forEach(btn=>btn.onclick=()=>{const[kind,idx]=btn.dataset.expand.split(':');const key=kind+':'+selectedDate+':'+idx;expandedDone.has(key)?expandedDone.delete(key):expandedDone.add(key);render()});
 
   $('#todayBtn').onclick=()=>{selectedDate=iso();render()};
+  drawTimer();
   document.querySelectorAll('[data-move]').forEach(btn=>btn.onclick=()=>{
     const[pos,dir]=btn.dataset.move.split(':').map(Number);
     const x=unified(store);x.exOrder=x.exOrder||{};
@@ -465,7 +488,7 @@ function renderEntreno(){
   });
   const tp=$('#timerPlus'),ts=$('#timerSkip');
   if(ts)ts.onclick=stopTimer;
-  if(tp)tp.onclick=()=>{if(timer){/* suma visual */const n=$('#timerNum');const p=n.textContent.split(':');let left=Number(p[0])*60+Number(p[1])+15;stopTimer();startTimer(left)}};
+  if(tp)tp.onclick=()=>{if(timer){timer.endsAt+=15000;drawTimer()}};
   const captureDrafts=()=>{
     const x=unified(store);x.drafts=x.drafts||{};x.drafts[selectedDate]=x.drafts[selectedDate]||{};
     order.forEach(i=>{
@@ -512,6 +535,14 @@ function renderEntreno(){
     const state={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
       pain:document.querySelector(`[data-pain="${i}"]`).checked,completed:done.every(Boolean)};
     storeExercise(store,selectedDate,day,ex,state);expandedDone.delete('ex:'+selectedDate+':'+i);
+    if(state.completed){
+      const hAfter=loadHistory(store),posNow=order.indexOf(i);
+      const nextIdx=order.slice(posNow+1).concat(order.slice(0,posNow)).find(j=>{
+        const e2=effectiveExercise(store,selectedDate,plan.ex[j]);
+        return !(hAfter[selectedDate]&&hAfter[selectedDate].ex&&hAfter[selectedDate].ex[e2[0]]&&hAfter[selectedDate].ex[e2[0]].completed);
+      });
+      pendingFocus='[data-ex="'+(nextIdx===undefined?i:nextIdx)+'"]';
+    }
     const xd=unified(store);if(xd.drafts&&xd.drafts[selectedDate])delete xd.drafts[selectedDate][ex[0]];saveUnified(store,xd);
     const n=readJSON(store,NOTES_KEY,{});n[ex[0]]=document.querySelector(`[data-note="${i}"]`).value;store.setItem(NOTES_KEY,JSON.stringify(n));
     render();
@@ -560,14 +591,14 @@ function renderNutricion(){
     const effective=meal[1].map((x,j)=>omitted[i+':'+j]?null:(qty[i+':'+j]||swaps[i+':'+j]||x)).filter(Boolean).concat(added[i]||[]);
     const mm=mealMacros(effective),mo=mealMacros(meal[1]);
     const dd=(a,b)=>((a-b)>0?'+':'')+(a-b);
-    if((s.status==='done'||s.status==='skipped')&&!expandedDone.has('meal:'+selectedDate+':'+i)){
-      html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
-      <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p></div>
+    if((s.status==='done'||s.status==='skipped'||s.status==='substituted')&&!expandedDone.has('meal:'+selectedDate+':'+i)){
+      html+=`<section class="card" data-meal-card="${i}"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
+      <p class="muted" style="margin:4px 0">${s.status==='substituted'&&s.substitute?esc(s.substitute)+' · ':''}≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p></div>
       <span class="status ${s.status==='done'?'done':'skipped'}">${label}</span>
       <button class="mini" data-expand="meal:${i}" aria-label="Ver ${esc(meal[0])}">Ver ▾</button></div></section>`;
       return;
     }
-    html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
+    html+=`<section class="card" data-meal-card="${i}"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
     <p class="muted" style="margin:4px 0">Ahora: <b>≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</b><br>
     Original: ≈ ${mo.kcal} kcal · P ${mo.p} g · H ${mo.c} g · G ${mo.f} g${mm.kcal!==mo.kcal||mm.p!==mo.p?`<br>Diferencia: ${dd(mm.kcal,mo.kcal)} kcal · P ${dd(mm.p,mo.p)} g · H ${dd(mm.c,mo.c)} g · G ${dd(mm.f,mo.f)} g`:''}</p>
     <ul class="foodlist">${meal[1].map((x,j)=>{
@@ -593,15 +624,19 @@ function renderNutricion(){
     <p class="muted" id="addPreview"></p>
     <div class="row"><button class="primary" data-add-apply="${i}">Añadir a ${esc(meal[0].toLowerCase())}</button><button class="secondary" data-add-close="1">Cerrar</button></div></div>`:''}
     ${s.substitute?`<p class="muted">Sustitución de comida: ${esc(s.substitute)}</p>`:''}</div><span class="status ${s.status==='done'?'done':s.status==='skipped'?'skipped':''}">${label}</span></div>
-    <div class="row" style="margin-top:14px">${s.status==='done'||s.status==='skipped'?`<button class="secondary" data-expand="meal:${i}">Contraer ▴</button>`:''}<button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
+    <div class="row" style="margin-top:14px">${s.status==='done'||s.status==='skipped'||s.status==='substituted'?`<button class="secondary" data-expand="meal:${i}">Contraer ▴</button>`:''}<button class="secondary" data-meal="${i}:done">Hecha</button><button class="secondary" data-meal="${i}:skipped">Omitida</button><button class="secondary" data-meal="${i}:substituted">Otra comida</button></div></section>`;
   });
   html+=`<section class="card"><h3>Calculadora de equivalencias</h3><p class="muted">Tengo un alimento y quiero cambiarlo por otro manteniendo proteína, hidratos o kcal según el tipo.</p>
   <label>Tengo</label><div class="row"><select id="eqFrom">${FOODS.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select>
   <input type="number" id="eqGrams" inputmode="numeric" value="180" style="max-width:110px"></div>
   <label>Quiero</label><select id="eqTo">${FOODS.map(f=>`<option value="${f[0]}" ${f[0]==='merluza'?'selected':''}>${esc(f[1])}</option>`).join('')}</select>
   <p id="eqResult" style="font-size:20px"></p></section>`;
-  html+=`<section class="card"><h3>Lista de la compra</h3><p class="muted">Base semanal de tu menú. Marca lo que ya tengas o hayas comprado.</p>
-  ${SHOPPING.map(item=>`<label class="check"><input type="checkbox" data-shop="${esc(item)}" ${u.shopping[item]?'checked':''}><span>${esc(item)}</span></label>`).join('')}</section>`;
+  html+=`<section class="card"><h3>Congelado, crudo o cocinado</h3><p class="muted">Los pesos de tu menú son en crudo (arroz y pasta en seco, legumbres ya cocidas). Si pesas el alimento congelado o ya cocinado, aquí tienes el equivalente.</p>
+  <label>Alimento</label><select id="stFood">${Object.keys(STATE_YIELD).map(k=>{const f=foodByKey(k);return `<option value="${k}">${esc(f?f[1]:k)}</option>`}).join('')}</select>
+  <label>Lo peso así</label><div class="row"><select id="stState"><option value="0">Congelado</option><option value="1" selected>Crudo</option><option value="2">Cocinado</option></select>
+  <input type="number" id="stGrams" inputmode="numeric" value="180" style="max-width:110px"></div>
+  <p id="stResult" style="font-size:19px"></p>
+  <p class="muted">Orientativo: la carne pierde ~28 % al cocinarse, el pescado ~20 %; el arroz seco triplica casi su peso cocido y la pasta algo más del doble. El congelado incluye algo de glaseado de hielo.</p></section>`;
   $('#app').innerHTML=html;
   const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;saveUnified(store,x);openSwap=null;render()};
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{
@@ -658,9 +693,14 @@ function renderNutricion(){
     const[i,status]=b.dataset.meal.split(':'),x=unified(store);x.meals[selectedDate]=x.meals[selectedDate]||{};
     let substitute='';
     if(status==='substituted'){substitute=prompt('¿Qué has comido en su lugar?','')||'';if(!substitute)return}
-    x.meals[selectedDate][i]={status,substitute};saveUnified(store,x);expandedDone.delete('meal:'+selectedDate+':'+i);render();
+    x.meals[selectedDate][i]={status,substitute};saveUnified(store,x);expandedDone.delete('meal:'+selectedDate+':'+i);
+    const nextMealIdx=meals.findIndex((_,j)=>j>Number(i)&&(!x.meals[selectedDate][j]||x.meals[selectedDate][j].status==='pending'));
+    pendingFocus='[data-meal-card="'+(nextMealIdx<0?i:nextMealIdx)+'"]';render();
   });
-  document.querySelectorAll('[data-shop]').forEach(c=>c.onchange=()=>{const x=unified(store);x.shopping[c.dataset.shop]=c.checked;saveUnified(store,x)});
+  const stCalc=()=>{const k=$('#stFood').value,g=Number($('#stGrams').value)||0,from=Number($('#stState').value);
+    const r=stateConvert(k,g,from),f=foodByKey(k);
+    $('#stResult').innerHTML=r?g+' g de '+esc(f[1].toLowerCase())+' '+STATE_NAMES[from]+' ≈ '+r.map((v,i)=>v&&i!==from?'<b>'+v+' g '+STATE_NAMES[i]+'</b>':null).filter(Boolean).join(' · '):'Ese estado no aplica a este alimento.';};
+  ['stFood','stState','stGrams'].forEach(id=>{const el=document.getElementById(id);el.onchange=stCalc;el.oninput=stCalc});stCalc();
 }
 function renderProgreso(){
   setTitle('Progreso','Proyecto Junio 2027');
