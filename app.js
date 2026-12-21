@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.2.5 — entreno + nutrición, offline.
+/* JC App Única V1.2.6 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.2.5';
+const VERSION='1.2.6';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -538,14 +538,23 @@ function renderNutricion(){
   let html=warnCard()+`<section class="hero"><div class="eyebrow">Objetivo del día</div><h2>${t.kcal?t.kcal.toLocaleString('es-ES')+' kcal':'Día flexible'}</h2>
   <p>Proteína ${t.p} g${t.kcal?' · Hidratos '+t.c+' g · Grasas '+t.f+' g':''}. ${selectedDate>='2027-01-04'?'Proyecto Junio 2027: déficit ligero, ajuste entre semana y findes sociales protegidos.':'Menús de Nutrition V9.17.0.'}</p>
   <p class="muted">Toca <b>⇄</b> en cualquier alimento para ver equivalencias con pesos, o elige otro alimento y ajusta los gramos.</p>
-  <div class="bar"><i style="width:${proteinDone(selectedDate)}%"></i></div><p class="muted">Menú completado: ${proteinDone(selectedDate)} %</p></section>`;
+  <div class="bar"><i style="width:${proteinDone(selectedDate)}%"></i></div><p class="muted">Menú completado: ${proteinDone(selectedDate)} %</p>
+  ${(()=>{const orig={kcal:0,p:0,c:0,f:0},now={kcal:0,p:0,c:0,f:0};
+    meals.forEach((meal,i)=>{const o=mealMacros(meal[1]);orig.kcal+=o.kcal;orig.p+=o.p;orig.c+=o.c;orig.f+=o.f;
+      const eff=meal[1].map((x,j)=>omitted[i+':'+j]?null:(qty[i+':'+j]||swaps[i+':'+j]||x)).filter(Boolean).concat(added[i]||[]);
+      const n=mealMacros(eff);now.kcal+=n.kcal;now.p+=n.p;now.c+=n.c;now.f+=n.f});
+    const d=(a,b)=>((a-b)>0?'+':'')+(a-b);
+    return `<p class="muted">Día ahora: <b>≈ ${now.kcal} kcal · P ${now.p} g · H ${now.c} g · G ${now.f} g</b><br>Menú original: ≈ ${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g<br>Diferencia: ${d(now.kcal,orig.kcal)} kcal · P ${d(now.p,orig.p)} g · H ${d(now.c,orig.c)} g · G ${d(now.f,orig.f)} g</p>`})()}
+  </section>`;
   meals.forEach((meal,i)=>{
     const s=st[i]||{status:'pending',substitute:''};
     const label=s.status==='done'?'HECHA':s.status==='skipped'?'OMITIDA':s.status==='substituted'?'SUSTITUIDA':'PENDIENTE';
     const effective=meal[1].map((x,j)=>omitted[i+':'+j]?null:(qty[i+':'+j]||swaps[i+':'+j]||x)).filter(Boolean).concat(added[i]||[]);
-    const mm=mealMacros(effective);
+    const mm=mealMacros(effective),mo=mealMacros(meal[1]);
+    const dd=(a,b)=>((a-b)>0?'+':'')+(a-b);
     html+=`<section class="card"><div class="meal"><div class="grow"><h3>${esc(meal[0])}</h3>
-    <p class="muted" style="margin:4px 0">≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</p>
+    <p class="muted" style="margin:4px 0">Ahora: <b>≈ ${mm.kcal} kcal · P ${mm.p} g · H ${mm.c} g · G ${mm.f} g</b><br>
+    Original: ≈ ${mo.kcal} kcal · P ${mo.p} g · H ${mo.c} g · G ${mo.f} g${mm.kcal!==mo.kcal||mm.p!==mo.p?`<br>Diferencia: ${dd(mm.kcal,mo.kcal)} kcal · P ${dd(mm.p,mo.p)} g · H ${dd(mm.c,mo.c)} g · G ${dd(mm.f,mo.f)} g`:''}</p>
     <ul class="foodlist">${meal[1].map((x,j)=>{
       const sw=swaps[i+':'+j],om=omitted[i+':'+j];
       if(om)return `<li><span class="grow"><s>${esc(sw||x)}</s> <span class="muted">omitido</span></span>
