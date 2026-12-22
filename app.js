@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.0 — entreno + nutrición, offline.
+/* JC App Única V1.4.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.0';
+const VERSION='1.4.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -210,6 +210,79 @@ function mealMacros(items){
 
 
 /* Variantes por patrón: [clave histórica propia, nombre visible] */
+
+/* Biblioteca de ejercicios: [nombre, grupo, material, series, reps, descanso s, técnica] */
+const LIBRARY=[
+['Press de banca plano con barra','Pecho','Barra',3,8,120,'Omóplatos juntos, pies firmes, barra al pecho bajo.'],
+['Press inclinado mancuernas','Pecho','Mancuernas',3,10,120,'Banco 30°, baja hasta notar estiramiento.'],
+['Press plano mancuernas','Pecho','Mancuernas',3,10,120,'Controla la bajada, sin chocar arriba.'],
+['Press en máquina convergente','Pecho','Máquina',3,10,90,'Pecho fuera, empuja sin encoger hombros.'],
+['Cruce en polea','Pecho','Polea',3,15,75,'Ligera flexión de codo fija, junta las manos abajo.'],
+['Fondos en paralelas','Pecho','Peso corporal',3,10,90,'Inclina el torso, baja hasta 90° de codo.'],
+['Aperturas en máquina (peck-deck)','Pecho','Máquina',3,15,75,'Codos a la altura del hombro, aprieta 1 s.'],
+['Jalón pronado abierto','Espalda','Polea',3,10,120,'Pecho arriba, barra a la clavícula.'],
+['Jalón neutro/cerrado','Espalda','Polea',3,10,120,'Codos pegados al cuerpo al bajar.'],
+['Dominadas asistidas','Espalda','Máquina',3,8,120,'Barbilla sobre la barra, baja controlado.'],
+['Remo con pecho apoyado','Espalda','Máquina',3,10,120,'Pecho pegado al apoyo, tira con los codos.'],
+['Remo en polea sentado','Espalda','Polea',3,12,90,'Espalda recta, junta omóplatos al final.'],
+['Remo con mancuerna','Espalda','Mancuernas',3,12,90,'Apoya la rodilla, codo hacia la cadera.'],
+['Jalón brazos rectos','Espalda','Polea',3,12,75,'Brazos casi rectos, mueve desde el hombro.'],
+['Pullover en máquina','Espalda','Máquina',3,12,75,'Recorrido amplio sin arquear la lumbar.'],
+['Peso muerto rumano con mancuernas','Espalda','Mancuernas',3,10,120,'Cadera atrás, espalda neutra. Solo con visto bueno profesional.'],
+['Press militar máquina/Smith','Hombro','Máquina',2,10,120,'Glúteo apretado, sin arquear la lumbar.'],
+['Press militar con mancuernas','Hombro','Mancuernas',3,10,90,'Sube sin chocar las mancuernas.'],
+['Elevaciones laterales en polea unilateral','Hombro','Polea',3,24,75,'Cable por detrás, sube hasta la horizontal. 12 por lado.'],
+['Elevaciones laterales con mancuernas','Hombro','Mancuernas',3,15,75,'Lidera con los codos, sin balanceo.'],
+['Reverse peck-deck','Hombro','Máquina',3,15,75,'Para deltoides posterior: abre sin encoger trapecio.'],
+['Face pull','Hombro','Polea',3,15,75,'Cuerda a la frente, rotación externa al final.'],
+['Pájaros en polea','Hombro','Polea',3,15,75,'Torso inclinado, abre con codos semiflexionados.'],
+['Curl unilateral en polea','Bíceps','Polea',3,10,75,'Codo fijo junto al cuerpo.'],
+['Curl martillo','Bíceps','Mancuernas',3,12,75,'Agarre neutro, sin balancear el torso.'],
+['Curl con barra','Bíceps','Barra',3,10,90,'Codos pegados, baja del todo.'],
+['Curl inclinado mancuernas','Bíceps','Mancuernas',3,12,75,'Banco inclinado, estira bien abajo.'],
+['Curl en máquina','Bíceps','Máquina',3,12,75,'Ajusta el asiento: codo alineado con el eje.'],
+['Tríceps cuerda','Tríceps','Polea',3,12,75,'Abre la cuerda al final, codos fijos.'],
+['Tríceps sobre cabeza','Tríceps','Polea',2,24,75,'Individual con cuerda, 12 por lado.'],
+['Tríceps con barra en polea','Tríceps','Polea',3,12,75,'Extiende del todo sin mover los hombros.'],
+['Fondos en máquina','Tríceps','Máquina',3,12,90,'Torso vertical para cargar el tríceps.'],
+['Press cerrado con barra','Tríceps','Barra',3,10,120,'Agarre a la anchura de hombros, codos pegados.'],
+['Prensa','Pierna','Máquina',3,10,120,'Pies altos, no bloquees rodillas.'],
+['Prensa horizontal','Pierna','Máquina',3,12,90,'Recorrido completo sin despegar la cadera.'],
+['Hack squat','Pierna','Máquina',3,10,120,'Espalda pegada, baja hasta paralelo.'],
+['Sentadilla en multipower','Pierna','Multipower',3,10,120,'Pies adelantados, torso erguido.'],
+['Sentadilla goblet','Pierna','Mancuernas',3,12,90,'Mancuerna al pecho, codos dentro de rodillas.'],
+['Sentadilla búlgara','Pierna','Mancuernas',3,10,90,'Por pierna. Torso ligeramente inclinado.'],
+['Zancadas con mancuernas','Pierna','Mancuernas',3,12,90,'Paso largo, rodilla alineada con el pie.'],
+['Extensión cuádriceps','Pierna','Máquina',3,12,75,'Aprieta 1 s arriba, baja lento.'],
+['Curl femoral sentado','Pierna','Máquina',3,12,90,'Cadera pegada al asiento.'],
+['Curl femoral tumbado','Pierna','Máquina',3,12,90,'Sin despegar la cadera del banco.'],
+['Curl femoral de pie','Pierna','Máquina',3,12,75,'Por pierna, sin balancear.'],
+['Hip thrust','Glúteo','Barra',3,10,120,'Barbilla al pecho, aprieta glúteo arriba.'],
+['Puente de glúteo en máquina','Glúteo','Máquina',3,12,90,'Pausa de 1 s en la extensión completa.'],
+['Patada de glúteo en máquina','Glúteo','Máquina',3,12,75,'Por pierna. Torso fijo, sin arquear la lumbar.'],
+['Patada de glúteo en polea','Glúteo','Polea',3,12,75,'Por pierna. Tobillera, cadera estable.'],
+['Abducción de cadera en máquina','Glúteo','Máquina',3,15,75,'Inclínate un poco adelante para el glúteo medio.'],
+['Gemelos en máquina','Gemelo','Máquina',4,15,75,'Pausa abajo en estiramiento, sube del todo.'],
+['Gemelos sentado','Gemelo','Máquina',3,15,75,'Para el sóleo: recorrido completo y lento.'],
+['Gemelos de pie con mancuernas','Gemelo','Mancuernas',3,15,75,'Apóyate en un escalón para más recorrido.'],
+['Crunch en polea','Abdomen','Polea',3,20,90,'Flexiona la columna, no tires con los brazos.'],
+['Rueda abdominal','Abdomen','Rueda',3,15,75,'Glúteo apretado, sin hundir la lumbar.'],
+['Elevación de rodillas en silla romana','Abdomen','Silla romana',3,12,75,'Sube enrollando la pelvis.'],
+['Crunch en máquina','Abdomen','Máquina',3,15,75,'Recorrido corto y controlado.'],
+['Flexión lateral en polea','Abdomen','Polea',3,12,75,'Por lado. Sin rotar el torso.'],
+['Plancha','Abdomen','Peso corporal',3,40,60,'Segundos por serie. Cuerpo en línea recta.'],
+['Cinta de correr','Cardio','Cinta',1,20,0,'Minutos. Suave: poder hablar.'],
+['Bicicleta estática','Cardio','Bici',1,20,0,'Minutos a ritmo constante.'],
+['Elíptica','Cardio','Elíptica',1,20,0,'Minutos, sin apoyarte en las manillas.'],
+['Remo ergómetro','Cardio','Remo',1,15,0,'Minutos. Empuja con piernas primero.'],
+['Natación','Cardio','Piscina',1,30,0,'Minutos a ritmo cómodo.'],
+['Movilidad de cadera','Movilidad','Peso corporal',2,10,30,'90/90 y aperturas controladas.'],
+['Movilidad torácica','Movilidad','Peso corporal',2,10,30,'Rotaciones con respiración lenta.'],
+['Estiramiento de pectoral en marco','Movilidad','Peso corporal',2,30,30,'Segundos por lado, sin forzar el hombro.']];
+const LIB_MUSCLES=['Todos','Pecho','Espalda','Hombro','Bíceps','Tríceps','Pierna','Glúteo','Gemelo','Abdomen','Cardio','Movilidad'];
+function searchLibrary(q,muscle){q=(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return LIBRARY.filter(e=>(!muscle||muscle==='Todos'||e[1]===muscle)&&(!q||(e[0]+' '+e[1]+' '+e[2]).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)))}
+
 const VARIANTS={
  'Prensa':[['Prensa horizontal','Prensa horizontal'],['Sentadilla en multipower','Sentadilla en multipower'],['Sentadilla goblet','Sentadilla goblet']],
  'Hack squat':[['Sentadilla en multipower','Sentadilla en multipower'],['Prensa','Prensa de piernas'],['Sentadilla búlgara','Sentadilla búlgara']],
@@ -366,7 +439,7 @@ function plateCalc(total,bar){bar=bar||20;let side=(Number(total)-bar)/2;if(!(si
   discs.forEach(d=>{const n=Math.floor(side/d+1e-9);if(n>0){out.push(n+'×'+String(d).replace('.',','));side=Math.round((side-n*d)*100)/100}});
   return{discs:out,rest:side}}
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,LIBRARY,searchLibrary,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -446,6 +519,8 @@ function startTimer(sec,label){
 function renderEntreno(){
   setTitle('Entreno',fmtDate(selectedDate));
   const plan=planForDate(selectedDate),day=dayName(selectedDate),notes=readJSON(store,NOTES_KEY,{});
+  const extras=(unified(store).extraEx&&unified(store).extraEx[selectedDate])||[];
+  if(extras.length)plan.ex=plan.ex.concat(extras);
   let html=warnCard()+`<section class="hero"><div class="eyebrow">${esc(day)} · ${esc(selectedDate)}</div><h2>${esc(plan.title)}</h2>
   <p>${plan.ex.length?'Marca cada serie hecha y el descanso arranca solo. Precarga de tu última sesión registrada.':'Sin gimnasio hoy. Esquí, descanso o actividad suave; cero compensaciones.'}</p>
   ${plan.ex.length?(()=>{const sv=sessionVolume(store,selectedDate);return sv.sets?`<p class="muted">Sesión: <b>${sv.sets} series hechas</b> · volumen <b>${sv.vol.toLocaleString('es-ES')} kg</b></p>`:''})():''}
@@ -470,7 +545,7 @@ function renderEntreno(){
     html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
     <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
-    ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}</div>
+    ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}${i>=plan.ex.length-extras.length&&extras.length?'<button class="mini" data-extra-remove="'+(i-(plan.ex.length-extras.length))+'" aria-label="Quitar ejercicio añadido">✕</button>':''}</div>
     ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
     <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button></div>
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
@@ -488,6 +563,10 @@ function renderEntreno(){
     <details><summary><b>Historial de ${esc(ex[1])}</b></summary>${sessionsFor(store,ex[0]).slice(-6).reverse().map(([d,v])=>`<p class="muted">${esc(d)} · ${esc((v.weights||[]).join('/')||v.weight||'-')} kg · ${esc((v.reps||[]).join('/'))} · RIR ${esc(v.rir||'-')}${v.pain?' · ⚠️ dolor':''}</p>`).join('')||'<p class="muted">Sin sesiones registradas todavía.</p>'}</details>
     <button class="primary" data-save="${i}" style="margin-top:12px">Guardar ejercicio</button></section>`;
   });
+  html+=`<section class="card"><h3>Biblioteca de ejercicios</h3><p class="muted">${LIBRARY.length} ejercicios y actividades. Busca por nombre, grupo o material y añade a la sesión de hoy.</p>
+  <input type="search" id="libSearch" placeholder="Buscar: remo, polea, glúteo..." style="width:100%">
+  <div class="row" style="flex-wrap:wrap;margin-top:10px">${LIB_MUSCLES.map(m=>`<button class="mini" data-lib-muscle="${m}">${m}</button>`).join('')}</div>
+  <div id="libResults" style="margin-top:10px"></div></section>`;
   if(plan.ex.length)html+=`<section class="card"><h3>Calculadora de discos</h3><p class="muted">Peso total con barra de 20 kg: discos por lado.</p>
   <div class="row"><input type="number" id="plateTotal" inputmode="decimal" value="60" style="max-width:120px"><span class="muted">kg en total</span></div>
   <p id="plateResult" style="font-size:19px"></p></section>`;
@@ -495,6 +574,24 @@ function renderEntreno(){
   const plateCalcUI=()=>{const el=$('#plateResult');if(!el)return;const r=plateCalc(Number($('#plateTotal').value)||0);
     el.innerHTML=r?(r.discs.length?'<b>'+r.discs.join(' + ')+'</b> por lado':'Solo la barra')+(r.rest>0?' · sobran '+String(r.rest*2).replace('.',',')+' kg sin disco exacto':''):'Peso menor que la barra.'};
   const pt=$('#plateTotal');if(pt){pt.oninput=plateCalcUI;plateCalcUI()}
+  let libMuscle='Todos';
+  const libRender=()=>{const q=$('#libSearch')?$('#libSearch').value:'';
+    const res=searchLibrary(q,libMuscle).slice(0,30);
+    $('#libResults').innerHTML=res.length?res.map(e=>`<div class="meal" style="padding:8px 0;border-top:1px solid var(--line,#333)"><div class="grow"><b>${esc(e[0])}</b>
+    <p class="muted" style="margin:2px 0">${esc(e[1])} · ${esc(e[2])} · ${e[3]} × ${e[4]}${e[5]?' · descanso '+e[5]+' s':''}<br>${esc(e[6])}</p></div>
+    <button class="mini" data-lib-add="${esc(e[0])}">＋ Añadir</button></div>`).join(''):'<p class="muted">Sin resultados para esa búsqueda.</p>';
+    document.querySelectorAll('[data-lib-add]').forEach(btn=>btn.onclick=()=>{
+      const e=LIBRARY.find(x=>x[0]===btn.dataset.libAdd);if(!e)return;
+      const x=unified(store);x.extraEx=x.extraEx||{};x.extraEx[selectedDate]=x.extraEx[selectedDate]||[];
+      x.extraEx[selectedDate].push([e[0],e[0],e[3],e[4],e[5]||90,e[6]]);
+      saveUnified(store,x);pendingFocus='[data-ex="'+(plan.ex.length)+'"]';render();
+    });};
+  const ls=$('#libSearch');if(ls){ls.oninput=libRender;
+    document.querySelectorAll('[data-lib-muscle]').forEach(btn=>btn.onclick=()=>{libMuscle=btn.dataset.libMuscle;libRender()});
+    libRender();}
+  document.querySelectorAll('[data-extra-remove]').forEach(btn=>btn.onclick=()=>{
+    const x=unified(store);if(x.extraEx&&x.extraEx[selectedDate])x.extraEx[selectedDate].splice(Number(btn.dataset.extraRemove),1);
+    saveUnified(store,x);render();});
   const shift=n=>{const d=new Date(selectedDate+'T12:00:00');d.setDate(d.getDate()+n);selectedDate=iso(d);render()};
   $('#prevDay').onclick=()=>shift(-1);$('#nextDay').onclick=()=>shift(1);
   document.querySelectorAll('[data-expand]').forEach(btn=>btn.onclick=()=>{const[kind,idx]=btn.dataset.expand.split(':');const key=kind+':'+selectedDate+':'+idx;expandedDone.has(key)?expandedDone.delete(key):expandedDone.add(key);render()});
