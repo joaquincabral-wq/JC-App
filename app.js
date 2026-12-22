@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.5.1 — entreno + nutrición, offline.
+/* JC App Única V1.5.2 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.5.1';
+const VERSION='1.5.2';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -807,6 +807,8 @@ function renderNutricion(){
       .map(o=>({...o,parsed:parseItem(o.text)})).filter(o=>o.parsed.food&&o.parsed.grams);
     const apply=(o,newG)=>{newG=Math.max(20,Math.round(newG/5)*5);
       x.qty=x.qty||{};x.qty[selectedDate]=x.qty[selectedDate]||{};
+      x.comp=x.comp||{};x.comp[selectedDate]=x.comp[selectedDate]||{};x.comp[selectedDate][i]=x.comp[selectedDate][i]||{};
+      if(!(o.j in x.comp[selectedDate][i]))x.comp[selectedDate][i][o.j]=x.qty[selectedDate][i+':'+o.j]||null;
       x.qty[selectedDate][i+':'+o.j]=newG+' g '+o.parsed.food[1].toLowerCase();
       changes.push(o.parsed.food[1]+' → '+newG+' g');return newG-o.parsed.grams};
     if(Math.abs(diffP)>=4){
@@ -820,7 +822,22 @@ function renderNutricion(){
     }
     return changes;
   };
-  const maybeAuto=(x,i,excludeJ)=>{if(x.autoAdjust)autoAdjustMeal(x,i,excludeJ)};
+  const maybeAuto=(x,i,excludeJ)=>{
+    const ledger=(x.comp&&x.comp[selectedDate]&&x.comp[selectedDate][i])||{};
+    const userChanged=meals[i][1].some((_,j)=>!(j in ledger)&&(
+      (x.qty&&x.qty[selectedDate]&&x.qty[selectedDate][i+':'+j])||
+      (x.swaps&&x.swaps[selectedDate]&&x.swaps[selectedDate][i+':'+j])||
+      (x.omitted&&x.omitted[selectedDate]&&x.omitted[selectedDate][i+':'+j])))
+      ||((x.added&&x.added[selectedDate]&&x.added[selectedDate][i]||[]).length>0);
+    if(!userChanged&&Object.keys(ledger).length){
+      Object.entries(ledger).forEach(([j,prev])=>{
+        if(prev)x.qty[selectedDate][i+':'+j]=prev;
+        else if(x.qty&&x.qty[selectedDate])delete x.qty[selectedDate][i+':'+j];
+      });
+      delete x.comp[selectedDate][i];return;
+    }
+    if(x.autoAdjust)autoAdjustMeal(x,i,excludeJ);
+  };
   const changedJs=(x,i)=>meals[i][1].map((_,j)=>j).filter(j=>(x.qty&&x.qty[selectedDate]&&x.qty[selectedDate][i+':'+j])||(x.swaps&&x.swaps[selectedDate]&&x.swaps[selectedDate][i+':'+j]));
   const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;maybeAuto(x,Number(key.split(':')[0]),Number(key.split(':')[1]));saveUnified(store,x);openSwap=null;render()};
   const aa=$('#autoAdjust');if(aa)aa.onchange=()=>{const x=unified(store);x.autoAdjust=aa.checked;if(aa.checked)meals.forEach((_,i)=>autoAdjustMeal(x,i,changedJs(x,i)));saveUnified(store,x);render()};
@@ -836,7 +853,11 @@ function renderNutricion(){
     let grams,label;
     if(parsed.food[0]==='huevo'){const units=Math.max(1,Math.round(parsed.grams/50)+dir);grams=units*50;label=units+(units===1?' huevo':' huevos')}
     else{const step=parsed.grams>=200?25:10;grams=Math.max(step,parsed.grams+dir*step);label=grams+' g '+parsed.food[1].toLowerCase()}
-    x.qty[selectedDate][key]=label;maybeAuto(x,i,j);saveUnified(store,x);render();
+    if(x.comp&&x.comp[selectedDate]&&x.comp[selectedDate][i])delete x.comp[selectedDate][i][j];
+    const origParsed=parseItem(meals[i][1][j]);
+    if(origParsed.food&&origParsed.food[0]===parsed.food[0]&&origParsed.grams===grams)delete x.qty[selectedDate][key];
+    else x.qty[selectedDate][key]=label;
+    maybeAuto(x,i,j);saveUnified(store,x);render();
   });
   document.querySelectorAll('[data-omit]').forEach(b=>b.onclick=()=>{const x=unified(store);x.omitted=x.omitted||{};x.omitted[selectedDate]=x.omitted[selectedDate]||{};x.omitted[selectedDate][b.dataset.omit]=true;maybeAuto(x,Number(b.dataset.omit.split(':')[0]),Number(b.dataset.omit.split(':')[1]));saveUnified(store,x);openSwap=null;render()});
   document.querySelectorAll('[data-omit-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.omitted&&x.omitted[selectedDate])delete x.omitted[selectedDate][b.dataset.omitUndo];const[oi,oj]=b.dataset.omitUndo.split(':').map(Number);maybeAuto(x,oi,oj);saveUnified(store,x);render()});
