@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.1 — entreno + nutrición, offline.
+/* JC App Única V1.4.2 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.1';
+const VERSION='1.4.2';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -401,7 +401,7 @@ function exerciseState(store,date,day,ex){
   if(saved)return{weights:Array.from({length:sets},(_,i)=>(saved.weights||[])[i]??(saved.weights||[])[0]??saved.weight??''),
     reps:Array.from({length:sets},(_,i)=>(saved.reps||[])[i]??reps),
     done:Array.from({length:sets},(_,i)=>!!(saved.done||[])[i]),
-    rir:saved.rir||'',completed:!!saved.completed,pain:!!saved.pain,variantName:saved.variantName||ex[1]};
+    rir:saved.rir||'',completed:!!saved.completed,pain:!!saved.pain,sides:saved.sides||null,variantName:saved.variantName||ex[1]};
   const planned=readJSON(store,PLANNED_WEIGHT_KEY,{})[day]&&readJSON(store,PLANNED_WEIGHT_KEY,{})[day][name];
   const last=lastFor(store,name);
   const weights=Array.isArray(planned)?Array.from({length:sets},(_,i)=>planned[i]??'')
@@ -430,6 +430,10 @@ function bestMark(store,names){
   return{weight:best,date};
 }
 
+
+const UNILATERAL=new Set(['Elevaciones laterales en polea unilateral','Curl unilateral en polea','Tríceps sobre cabeza','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
+function isUnilateral(name){return UNILATERAL.has(name)||/unilateral|por pierna|por lado/i.test(name||'')}
+function sideReps(st,s,target){const sd=st.sides&&st.sides[s];if(sd)return sd;const total=Number(st.reps&&st.reps[s])||target||0;return[Math.ceil(total/2),Math.floor(total/2)]}
 function est1RM(weight,reps){const w=Number(String(weight).replace(',','.')),r=Number(reps);return w>0&&r>0?Math.round(w*(1+r/30)*2)/2:0}
 function sessionVolume(store,date){const h=loadHistory(store),day=h[date];let vol=0,sets=0,total=0;
   if(day&&day.ex)Object.values(day.ex).forEach(v=>{(v.weights||[]).forEach((w,i)=>{total++;if(v.done&&v.done[i]){sets++;vol+=(Number(String(w).replace(',','.'))||0)*(Number((v.reps||[])[i])||0)}})});
@@ -439,7 +443,7 @@ function plateCalc(total,bar){bar=bar||20;let side=(Number(total)-bar)/2;if(!(si
   discs.forEach(d=>{const n=Math.floor(side/d+1e-9);if(n>0){out.push(n+'×'+String(d).replace('.',','));side=Math.round((side-n*d)*100)/100}});
   return{discs:out,rest:side}}
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,LIBRARY,searchLibrary,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,LIBRARY,searchLibrary,isUnilateral,sideReps,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -551,10 +555,11 @@ function renderEntreno(){
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
     <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
-    <div class="labels"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>Hecha</span></div>
+    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${isUnilateral(ex[0])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
       <div class="stepper"><button data-step="${i}:${s}:w:-2.5" aria-label="Menos peso">−</button><input inputmode="decimal" data-weight="${i}:${s}" value="${esc(w)}" placeholder="kg"><button data-step="${i}:${s}:w:2.5" aria-label="Más peso">+</button></div>
-      <div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>
+      ${isUnilateral(ex[0])?(()=>{const sd=sideReps(st,s,ex[3]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
+      :`<div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>`}
       <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}
     <label>RIR final</label><input type="text" inputmode="decimal" data-rir="${i}" value="${esc(st.rir)}" placeholder="${esc(suggestedRir(ex[0],selectedDate))}">
     <label>Nota del ejercicio</label><textarea data-note="${i}" rows="2" placeholder="Asiento, agarre, sensaciones...">${esc(notes[ex[0]]||'')}</textarea>
@@ -614,12 +619,16 @@ function renderEntreno(){
     const x=unified(store);x.drafts=x.drafts||{};x.drafts[selectedDate]=x.drafts[selectedDate]||{};
     order.forEach(i=>{
       const ex=effectiveExercise(store,selectedDate,plan.ex[i]);
-      const weights=[],reps=[],done=[];
+      const weights=[],reps=[],done=[],sides=[];
       for(let s=0;s<ex[2];s++){
         const w=document.querySelector(`[data-weight="${i}:${s}"]`),r=document.querySelector(`[data-rep="${i}:${s}"]`),d=document.querySelector(`[data-done="${i}:${s}"]`);
-        if(!w)return;weights.push(w.value.trim());reps.push(Number(r.value)||0);done.push(d.classList.contains('on'));
+        const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
+        if(!w)return;weights.push(w.value.trim());
+        if(rl&&rr){const L=Number(rl.value)||0,R=Number(rr.value)||0;sides.push([L,R]);reps.push(L+R)}
+        else reps.push(Number(r.value)||0);
+        done.push(d.classList.contains('on'));
       }
-      x.drafts[selectedDate][ex[0]]={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),pain:document.querySelector(`[data-pain="${i}"]`).checked};
+      x.drafts[selectedDate][ex[0]]={weights,reps,done,sides:sides.length?sides:null,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),pain:document.querySelector(`[data-pain="${i}"]`).checked};
     });
     saveUnified(store,x);
   };
@@ -648,17 +657,25 @@ function renderEntreno(){
       const nw=document.querySelector(`[data-weight="${i}:${s+1}"]`),nr=document.querySelector(`[data-rep="${i}:${s+1}"]`);
       const cw=document.querySelector(`[data-weight="${i}:${s}"]`),cr=document.querySelector(`[data-rep="${i}:${s}"]`);
       if(nw&&cw&&cw.value)nw.value=cw.value;
-      if(nr&&cr&&cr.value)nr.value=cr.value;}
+      if(nr&&cr&&cr.value)nr.value=cr.value;
+      ['repL','repR'].forEach(k=>{const n=document.querySelector(`[data-${k}="${i}:${s+1}"]`),c=document.querySelector(`[data-${k}="${i}:${s}"]`);if(n&&c&&c.value)n.value=c.value});}
+  });
+  document.querySelectorAll('[data-dup-side]').forEach(b=>b.onclick=()=>{
+    const[i,s]=b.dataset.dupSide.split(':');
+    const l=document.querySelector(`[data-repL="${i}:${s}"]`),r=document.querySelector(`[data-repR="${i}:${s}"]`);
+    if(l&&r)r.value=l.value;
   });
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.save),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
-    const weights=[],reps=[],done=[];
+    const weights=[],reps=[],done=[],sides=[];
     for(let s=0;s<ex[2];s++){
       weights.push(document.querySelector(`[data-weight="${i}:${s}"]`).value.trim());
-      reps.push(Number(document.querySelector(`[data-rep="${i}:${s}"]`).value)||0);
+      const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
+      if(rl&&rr){const L=Number(rl.value)||0,R=Number(rr.value)||0;sides.push([L,R]);reps.push(L+R)}
+      else reps.push(Number(document.querySelector(`[data-rep="${i}:${s}"]`).value)||0);
       done.push(document.querySelector(`[data-done="${i}:${s}"]`).classList.contains('on'));
     }
-    const state={weights,reps,done,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
+    const state={weights,reps,done,sides:sides.length?sides:null,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
       pain:document.querySelector(`[data-pain="${i}"]`).checked,completed:done.every(Boolean)};
     storeExercise(store,selectedDate,day,ex,state);expandedDone.delete('ex:'+selectedDate+':'+i);
     if(state.completed){
