@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.3.1 — entreno + nutrición, offline.
+/* JC App Única V1.4.0 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.3.1';
+const VERSION='1.4.0';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -356,8 +356,17 @@ function bestMark(store,names){
   names.forEach(n=>sessionsFor(store,n).forEach(([d,v])=>{const w=topWeight(v);if(w>best){best=w;date=d}}));
   return{weight:best,date};
 }
+
+function est1RM(weight,reps){const w=Number(String(weight).replace(',','.')),r=Number(reps);return w>0&&r>0?Math.round(w*(1+r/30)*2)/2:0}
+function sessionVolume(store,date){const h=loadHistory(store),day=h[date];let vol=0,sets=0,total=0;
+  if(day&&day.ex)Object.values(day.ex).forEach(v=>{(v.weights||[]).forEach((w,i)=>{total++;if(v.done&&v.done[i]){sets++;vol+=(Number(String(w).replace(',','.'))||0)*(Number((v.reps||[])[i])||0)}})});
+  return{vol:Math.round(vol),sets,total}}
+function plateCalc(total,bar){bar=bar||20;let side=(Number(total)-bar)/2;if(!(side>=0))return null;
+  const discs=[25,20,15,10,5,2.5,1.25],out=[];
+  discs.forEach(d=>{const n=Math.floor(side/d+1e-9);if(n>0){out.push(n+'×'+String(d).replace('.',','));side=Math.round((side-n*d)*100)/100}});
+  return{discs:out,rest:side}}
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -439,6 +448,7 @@ function renderEntreno(){
   const plan=planForDate(selectedDate),day=dayName(selectedDate),notes=readJSON(store,NOTES_KEY,{});
   let html=warnCard()+`<section class="hero"><div class="eyebrow">${esc(day)} · ${esc(selectedDate)}</div><h2>${esc(plan.title)}</h2>
   <p>${plan.ex.length?'Marca cada serie hecha y el descanso arranca solo. Precarga de tu última sesión registrada.':'Sin gimnasio hoy. Esquí, descanso o actividad suave; cero compensaciones.'}</p>
+  ${plan.ex.length?(()=>{const sv=sessionVolume(store,selectedDate);return sv.sets?`<p class="muted">Sesión: <b>${sv.sets} series hechas</b> · volumen <b>${sv.vol.toLocaleString('es-ES')} kg</b></p>`:''})():''}
   <div class="row"><button class="secondary" id="prevDay">← Día anterior</button><button class="secondary" id="todayBtn">Hoy</button><button class="secondary" id="nextDay">Día siguiente →</button></div></section>
   <div class="timer" id="timerBox"><span class="muted" id="timerLabel">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
   const u0=unified(store);
@@ -453,7 +463,7 @@ function renderEntreno(){
     const last=lastFor(store,ex[0]);
     if(st.completed&&!expandedDone.has('ex:'+selectedDate+':'+i)){
       html+=`<section class="exercise done" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
-      <div class="target">${esc((st.weights||[]).join('/')||'-')} kg · ${esc((st.reps||[]).join('/'))} reps${st.rir?' · RIR '+esc(st.rir):''}${st.pain?' · ⚠️ dolor':''}</div></div>
+      <div class="target">${esc((st.weights||[]).join('/')||'-')} kg · ${esc((st.reps||[]).join('/'))} reps${st.rir?' · RIR '+esc(st.rir):''}${st.pain?' · ⚠️ dolor':''}${(()=>{const top=Math.max(0,...(st.weights||[]).map(w=>Number(String(w).replace(',','.'))||0));const ti=(st.weights||[]).findIndex(w=>(Number(String(w).replace(',','.'))||0)===top);const rm=est1RM(top,(st.reps||[])[ti]);const prev=sessionsFor(store,ex[0]).filter(([d])=>d<selectedDate);const bestPrev=prev.length?Math.max(...prev.map(([,v])=>topWeight(v))):0;return (rm?' · 1RM est. '+String(rm).replace('.',',')+' kg':'')+(top>bestPrev&&bestPrev>0?' · 🏆 récord de peso':'')})()}</div></div>
       <span class="badge">HECHO</span><button class="mini" data-expand="ex:${i}" aria-label="Ver ${esc(ex[1])}">Ver ▾</button></div></section>`;
       return;
     }
@@ -478,7 +488,13 @@ function renderEntreno(){
     <details><summary><b>Historial de ${esc(ex[1])}</b></summary>${sessionsFor(store,ex[0]).slice(-6).reverse().map(([d,v])=>`<p class="muted">${esc(d)} · ${esc((v.weights||[]).join('/')||v.weight||'-')} kg · ${esc((v.reps||[]).join('/'))} · RIR ${esc(v.rir||'-')}${v.pain?' · ⚠️ dolor':''}</p>`).join('')||'<p class="muted">Sin sesiones registradas todavía.</p>'}</details>
     <button class="primary" data-save="${i}" style="margin-top:12px">Guardar ejercicio</button></section>`;
   });
+  if(plan.ex.length)html+=`<section class="card"><h3>Calculadora de discos</h3><p class="muted">Peso total con barra de 20 kg: discos por lado.</p>
+  <div class="row"><input type="number" id="plateTotal" inputmode="decimal" value="60" style="max-width:120px"><span class="muted">kg en total</span></div>
+  <p id="plateResult" style="font-size:19px"></p></section>`;
   $('#app').innerHTML=html;
+  const plateCalcUI=()=>{const el=$('#plateResult');if(!el)return;const r=plateCalc(Number($('#plateTotal').value)||0);
+    el.innerHTML=r?(r.discs.length?'<b>'+r.discs.join(' + ')+'</b> por lado':'Solo la barra')+(r.rest>0?' · sobran '+String(r.rest*2).replace('.',',')+' kg sin disco exacto':''):'Peso menor que la barra.'};
+  const pt=$('#plateTotal');if(pt){pt.oninput=plateCalcUI;plateCalcUI()}
   const shift=n=>{const d=new Date(selectedDate+'T12:00:00');d.setDate(d.getDate()+n);selectedDate=iso(d);render()};
   $('#prevDay').onclick=()=>shift(-1);$('#nextDay').onclick=()=>shift(1);
   document.querySelectorAll('[data-expand]').forEach(btn=>btn.onclick=()=>{const[kind,idx]=btn.dataset.expand.split(':');const key=kind+':'+selectedDate+':'+idx;expandedDone.has(key)?expandedDone.delete(key):expandedDone.add(key);render()});
@@ -530,7 +546,12 @@ function renderEntreno(){
   });
   document.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{
     b.classList.toggle('on');b.textContent=b.classList.contains('on')?'✓':'Hecha';
-    if(b.classList.contains('on')){const ex=effectiveExercise(store,selectedDate,plan.ex[Number(b.dataset.done.split(':')[0])]);startTimer(ex[4],ex[1])}
+    if(b.classList.contains('on')){const[i,s]=b.dataset.done.split(':').map(Number);
+      const ex=effectiveExercise(store,selectedDate,plan.ex[i]);startTimer(ex[4],ex[1]);
+      const nw=document.querySelector(`[data-weight="${i}:${s+1}"]`),nr=document.querySelector(`[data-rep="${i}:${s+1}"]`);
+      const cw=document.querySelector(`[data-weight="${i}:${s}"]`),cr=document.querySelector(`[data-rep="${i}:${s}"]`);
+      if(nw&&cw&&cw.value)nw.value=cw.value;
+      if(nr&&cr&&cr.value)nr.value=cr.value;}
   });
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.save),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
