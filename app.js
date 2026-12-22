@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.5.0 — entreno + nutrición, offline.
+/* JC App Única V1.5.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.5.0';
+const VERSION='1.5.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -802,14 +802,15 @@ function renderNutricion(){
     const eff=()=>meal[1].map((t,j)=>om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)).filter(Boolean).concat(ad[i]||[]);
     const orig=mealMacros(meal[1]);let now=mealMacros(eff());
     let diffK=now.kcal-orig.kcal,diffP=now.p-orig.p;const changes=[];
-    const items=meal[1].map((t,j)=>({j,text:om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)})).filter(o=>o.text&&o.j!==excludeJ)
+    const excluded=new Set(Array.isArray(excludeJ)?excludeJ:[excludeJ]);
+    const items=meal[1].map((t,j)=>({j,text:om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)})).filter(o=>o.text&&!excluded.has(o.j))
       .map(o=>({...o,parsed:parseItem(o.text)})).filter(o=>o.parsed.food&&o.parsed.grams);
-    const apply=(o,newG)=>{newG=Math.max(0,Math.round(newG/5)*5);
+    const apply=(o,newG)=>{newG=Math.max(20,Math.round(newG/5)*5);
       x.qty=x.qty||{};x.qty[selectedDate]=x.qty[selectedDate]||{};
       x.qty[selectedDate][i+':'+o.j]=newG+' g '+o.parsed.food[1].toLowerCase();
       changes.push(o.parsed.food[1]+' → '+newG+' g');return newG-o.parsed.grams};
     if(Math.abs(diffP)>=4){
-      const o=items.filter(o=>['proteina','lacteo'].includes(o.parsed.food[2])&&o.parsed.food[4]>8)
+      const o=items.filter(o=>['proteina','lacteo'].includes(o.parsed.food[2])&&o.parsed.food[4]>8&&o.parsed.food[0]!=='huevo')
         .sort((a,b2)=>b2.parsed.grams-a.parsed.grams)[0];
       if(o){const dG=apply(o,o.parsed.grams-diffP/(o.parsed.food[4]/100));diffK+=dG*o.parsed.food[3]/100}
     }
@@ -820,10 +821,11 @@ function renderNutricion(){
     return changes;
   };
   const maybeAuto=(x,i,excludeJ)=>{if(x.autoAdjust)autoAdjustMeal(x,i,excludeJ)};
+  const changedJs=(x,i)=>meals[i][1].map((_,j)=>j).filter(j=>(x.qty&&x.qty[selectedDate]&&x.qty[selectedDate][i+':'+j])||(x.swaps&&x.swaps[selectedDate]&&x.swaps[selectedDate][i+':'+j]));
   const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;maybeAuto(x,Number(key.split(':')[0]),Number(key.split(':')[1]));saveUnified(store,x);openSwap=null;render()};
-  const aa=$('#autoAdjust');if(aa)aa.onchange=()=>{const x=unified(store);x.autoAdjust=aa.checked;saveUnified(store,x)};
+  const aa=$('#autoAdjust');if(aa)aa.onchange=()=>{const x=unified(store);x.autoAdjust=aa.checked;if(aa.checked)meals.forEach((_,i)=>autoAdjustMeal(x,i,changedJs(x,i)));saveUnified(store,x);render()};
   document.querySelectorAll('[data-adjust]').forEach(btn=>btn.onclick=()=>{
-    const x=unified(store);const ch=autoAdjustMeal(x,Number(btn.dataset.adjust),-1);saveUnified(store,x);render();
+    const x=unified(store);const mi=Number(btn.dataset.adjust);const ch=autoAdjustMeal(x,mi,changedJs(x,mi));saveUnified(store,x);render();
     if(ch.length)alert('Ajustado: '+ch.join(' · '));else alert('Ya está en el objetivo o no hay alimento para compensar en esta comida.');
   });
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{
@@ -837,8 +839,8 @@ function renderNutricion(){
     x.qty[selectedDate][key]=label;maybeAuto(x,i,j);saveUnified(store,x);render();
   });
   document.querySelectorAll('[data-omit]').forEach(b=>b.onclick=()=>{const x=unified(store);x.omitted=x.omitted||{};x.omitted[selectedDate]=x.omitted[selectedDate]||{};x.omitted[selectedDate][b.dataset.omit]=true;maybeAuto(x,Number(b.dataset.omit.split(':')[0]),Number(b.dataset.omit.split(':')[1]));saveUnified(store,x);openSwap=null;render()});
-  document.querySelectorAll('[data-omit-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.omitted&&x.omitted[selectedDate])delete x.omitted[selectedDate][b.dataset.omitUndo];saveUnified(store,x);render()});
-  document.querySelectorAll('[data-added-remove]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.addedRemove.split(':').map(Number);const x=unified(store);if(x.added&&x.added[selectedDate]&&x.added[selectedDate][i])x.added[selectedDate][i].splice(k,1);saveUnified(store,x);render()});
+  document.querySelectorAll('[data-omit-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.omitted&&x.omitted[selectedDate])delete x.omitted[selectedDate][b.dataset.omitUndo];const[oi,oj]=b.dataset.omitUndo.split(':').map(Number);maybeAuto(x,oi,oj);saveUnified(store,x);render()});
+  document.querySelectorAll('[data-added-remove]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.addedRemove.split(':').map(Number);const x=unified(store);if(x.added&&x.added[selectedDate]&&x.added[selectedDate][i])x.added[selectedDate][i].splice(k,1);maybeAuto(x,i,-1);saveUnified(store,x);render()});
   document.querySelectorAll('[data-add-open]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.addOpen);openAdd=openAdd===i?null:i;render()});
   document.querySelectorAll('[data-add-close]').forEach(b=>b.onclick=()=>{openAdd=null;render()});
   document.querySelectorAll('[data-add-apply]').forEach(b=>b.onclick=()=>{
@@ -855,7 +857,7 @@ function renderNutricion(){
     $('#addMinus').onclick=()=>{ag.value=Math.max(0,(Number(ag.value)||0)-10);addPreview()};
     $('#addPlus').onclick=()=>{ag.value=(Number(ag.value)||0)+10;addPreview()};}
   document.querySelectorAll('[data-swap-open]').forEach(b=>b.onclick=()=>{openSwap=openSwap===b.dataset.swapOpen?null:b.dataset.swapOpen;render()});
-  document.querySelectorAll('[data-swap-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.swaps&&x.swaps[selectedDate])delete x.swaps[selectedDate][b.dataset.swapUndo];if(x.qty&&x.qty[selectedDate])delete x.qty[selectedDate][b.dataset.swapUndo];saveUnified(store,x);render()});
+  document.querySelectorAll('[data-swap-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.swaps&&x.swaps[selectedDate])delete x.swaps[selectedDate][b.dataset.swapUndo];if(x.qty&&x.qty[selectedDate])delete x.qty[selectedDate][b.dataset.swapUndo];const[si,sj]=b.dataset.swapUndo.split(':').map(Number);maybeAuto(x,si,sj);saveUnified(store,x);render()});
   document.querySelectorAll('[data-swap-apply]').forEach(b=>b.onclick=()=>{const p=b.dataset.swapApply.split(':');applySwap(p[0]+':'+p[1],p.slice(2).join(':'))});
   document.querySelectorAll('[data-swap-close]').forEach(b=>b.onclick=()=>{openSwap=null;render()});
   document.querySelectorAll('[data-swap-custom]').forEach(b=>b.onclick=()=>{
