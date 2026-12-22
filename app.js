@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.5 — entreno + nutrición, offline.
+/* JC App Única V1.4.7 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.5';
+const VERSION='1.4.7';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -663,7 +663,9 @@ function renderEntreno(){
       if(nw&&cw&&cw.value)nw.value=cw.value;
       if(nr&&cr&&cr.value)nr.value=cr.value;
       ['repL','repR'].forEach(k=>{const n=document.querySelector(`[data-${k}="${i}:${s+1}"]`),c=document.querySelector(`[data-${k}="${i}:${s}"]`);if(n&&c&&c.value)n.value=c.value});}
+    captureDrafts();
   });
+  document.querySelectorAll('[data-weight],[data-rep],[data-repL],[data-repR],[data-rir],[data-pain]').forEach(el=>{el.oninput=()=>captureDrafts();el.onchange=()=>captureDrafts()});
   document.querySelectorAll('[data-uni-toggle]').forEach(b=>b.onclick=()=>{
     captureDrafts();
     const i=Number(b.dataset.uniToggle),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
