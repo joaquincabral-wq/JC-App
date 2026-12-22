@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.3.0 — entreno + nutrición, offline.
+/* JC App Única V1.3.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.3.0';
+const VERSION='1.3.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -99,12 +99,20 @@ const STATE_YIELD={ // gramos en cada estado por 100 g de referencia del menú
  merluza:[108,100,80],bacalao:[108,100,80],dorada:[108,100,78],salmon:[105,100,82],atun:[105,100,78],
  arroz:[null,100,260],pasta:[null,100,220],avena:[null,100,300],crema_arroz:[null,100,300],
  patata:[100,100,95],batata:[100,100,92],lentejas:[100,42,100],garbanzos:[100,42,100],
- verdura:[100,100,85],ensalada:[null,100,85]};
+ verdura:[100,100,85],ensalada:[null,100,null]};
 const STATE_NAMES=['congelado','crudo','cocinado'];
 function stateConvert(key,grams,fromState){
   const y=STATE_YIELD[key];if(!y||!y[fromState])return null;
   const ref=grams/y[fromState]*100;
   return y.map(v=>v?Math.round(ref*v/100/5)*5:null);
+}
+const MENU_STATE={lentejas:2,garbanzos:2}; // en el menú las legumbres van ya cocidas; el resto, en crudo/seco
+function stateLine(key,grams){
+  const from=MENU_STATE[key]===undefined?1:MENU_STATE[key];
+  const r=stateConvert(key,grams,from);if(!r)return '';
+  const label=i=>(key==='lentejas'||key==='garbanzos')&&i===1?'en seco':STATE_NAMES[i];
+  const parts=r.map((v,i)=>v&&i!==from?v+' g '+label(i):null).filter(Boolean);
+  return parts.length?grams+' g '+STATE_NAMES[from]+' ≈ '+parts.join(' · '):'';
 }
 const SHOPPING=['Pechuga de pollo','Ternera magra','Merluza','Bacalao','Dorada','Salmón','Huevos','Claras de huevo','Queso fresco batido 0%','Queso cottage','Quark Milsani','Bebida de almendras sin azúcar','Verdura variada','Ensalada','Patata','Batata','Aguacate','Kiwi','Arándanos','Melocotón','Plátano','Avena','Arroz','Pasta','Lentejas cocidas','Garbanzos cocidos','Crema de arroz ProCao','Proteína en polvo','Pistachos','Nueces','AOVE','Pan integral','Pan Wasa Original','Creatina'];
 
@@ -349,7 +357,7 @@ function bestMark(store,names){
   return{weight:best,date};
 }
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,STATE_YIELD,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -559,6 +567,7 @@ function swapPanel(mealIdx,itemIdx,itemText){
   const rec=alts.find(a=>a.food[0]===PREF[parsed.food[0]])||alts.slice().sort((a,b)=>Math.abs(a.macros.kcal-orig.kcal)-Math.abs(b.macros.kcal-orig.kcal))[0];
   return `<div class="swapbox">
   <p class="muted">Sustituir <b>${esc(itemText)}</b> (${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g).</p>
+  ${stateLine(parsed.food[0],parsed.grams)?`<p class="muted">⚖️ ${esc(stateLine(parsed.food[0],parsed.grams))}</p>`:''}
   ${rec?`<button class="primary" data-swap-apply="${mealIdx}:${itemIdx}:${esc(rec.label)}">Cambiar por ${rec.grams} g de ${esc(rec.food[1].toLowerCase())}</button>
   <p class="muted" style="text-align:center">Peso ajustado automáticamente · ${rec.macros.kcal} kcal · P ${rec.macros.p} g · H ${rec.macros.c} g</p>`:''}
   <p class="muted">Otras opciones con ${basis}:</p>
