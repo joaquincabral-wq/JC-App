@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.3 — entreno + nutrición, offline.
+/* JC App Única V1.4.4 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.3';
+const VERSION='1.4.4';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -432,7 +432,7 @@ function bestMark(store,names){
 
 
 const UNILATERAL=new Set(['Elevaciones laterales','Curl inclinado','Elevaciones laterales en polea unilateral','Curl unilateral en polea','Tríceps sobre cabeza','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
-function isUnilateral(name){return UNILATERAL.has(name)||/unilateral|por pierna|por lado/i.test(name||'')}
+function isUnilateral(name){return false} // Quincho prefiere un solo campo de repeticiones (2026-12-22)
 const PER_SIDE=new Set(['Curl inclinado','Curl unilateral en polea','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
 function sideReps(st,s,target,name){const sd=st.sides&&st.sides[s];if(sd)return sd;
  if(PER_SIDE.has(name))return[target||0,target||0];
