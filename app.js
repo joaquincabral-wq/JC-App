@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.2 — entreno + nutrición, offline.
+/* JC App Única V1.4.3 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.2';
+const VERSION='1.4.3';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -419,7 +419,7 @@ function advice(store,ex,date){
   if(isReentry(date)){const top=last?topWeight(last[1]):0;return'Reentrada: '+(top>0?'carga sugerida '+(Math.round(top*.9*2)/2)+'–'+(Math.round(top*.95*2)/2)+' kg (90–95 %). ':'carga cómoda. ')+(COMPOUNDS.has(name)?'Compuesto a RIR 3. ':'RIR '+rir+'. ')+'Sin buscar marcas; desde el 11 de enero, doble progresión normal.'}
   if(!last)return'Primera sesión registrada: carga para '+reps+' repeticiones con RIR '+rir+'.';
   const v=last[1],r=Number(v.rir),threshold=Number(String(rir).match(/\d+/)[0]);
-  const ok=Number.isFinite(r)&&r>=threshold&&(v.reps||[]).length>=sets&&(v.reps||[]).every(x=>Number(x)>=reps);
+  const need=PER_SIDE.has(name)?reps*2:reps;const ok=Number.isFinite(r)&&r>=threshold&&(v.reps||[]).length>=sets&&(v.reps||[]).every(x=>Number(x)>=need);
   if(ok)return'✓ Completaste el rango con RIR '+rir+': prueba el menor incremento de carga y vuelve a la parte baja del rango.';
   if(Number.isFinite(r)&&r<threshold)return'→ No subas la carga: recupera el RIR '+rir+' sumando repeticiones o bajando peso.';
   return'→ Mantén la carga y suma repeticiones hasta '+reps+' en todas las series con RIR '+rir+'.';
@@ -431,9 +431,12 @@ function bestMark(store,names){
 }
 
 
-const UNILATERAL=new Set(['Elevaciones laterales en polea unilateral','Curl unilateral en polea','Tríceps sobre cabeza','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
+const UNILATERAL=new Set(['Elevaciones laterales','Curl inclinado','Elevaciones laterales en polea unilateral','Curl unilateral en polea','Tríceps sobre cabeza','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
 function isUnilateral(name){return UNILATERAL.has(name)||/unilateral|por pierna|por lado/i.test(name||'')}
-function sideReps(st,s,target){const sd=st.sides&&st.sides[s];if(sd)return sd;const total=Number(st.reps&&st.reps[s])||target||0;return[Math.ceil(total/2),Math.floor(total/2)]}
+const PER_SIDE=new Set(['Curl inclinado','Curl unilateral en polea','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
+function sideReps(st,s,target,name){const sd=st.sides&&st.sides[s];if(sd)return sd;
+ if(PER_SIDE.has(name))return[target||0,target||0];
+ const total=Number(st.reps&&st.reps[s])||target||0;return[Math.ceil(total/2),Math.floor(total/2)]}
 function est1RM(weight,reps){const w=Number(String(weight).replace(',','.')),r=Number(reps);return w>0&&r>0?Math.round(w*(1+r/30)*2)/2:0}
 function sessionVolume(store,date){const h=loadHistory(store),day=h[date];let vol=0,sets=0,total=0;
   if(day&&day.ex)Object.values(day.ex).forEach(v=>{(v.weights||[]).forEach((w,i)=>{total++;if(v.done&&v.done[i]){sets++;vol+=(Number(String(w).replace(',','.'))||0)*(Number((v.reps||[])[i])||0)}})});
@@ -555,10 +558,10 @@ function renderEntreno(){
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
     <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
-    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${isUnilateral(ex[0])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
+    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${isUnilateral(ex[0])||isUnilateral(ex[1])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
       <div class="stepper"><button data-step="${i}:${s}:w:-2.5" aria-label="Menos peso">−</button><input inputmode="decimal" data-weight="${i}:${s}" value="${esc(w)}" placeholder="kg"><button data-step="${i}:${s}:w:2.5" aria-label="Más peso">+</button></div>
-      ${isUnilateral(ex[0])?(()=>{const sd=sideReps(st,s,ex[3]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
+      ${isUnilateral(ex[0])||isUnilateral(ex[1])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
       :`<div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>`}
       <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}
     <label>RIR final</label><input type="text" inputmode="decimal" data-rir="${i}" value="${esc(st.rir)}" placeholder="${esc(suggestedRir(ex[0],selectedDate))}">
