@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.4 — entreno + nutrición, offline.
+/* JC App Única V1.4.5 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.4';
+const VERSION='1.4.5';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -432,7 +432,7 @@ function bestMark(store,names){
 
 
 const UNILATERAL=new Set(['Elevaciones laterales','Curl inclinado','Elevaciones laterales en polea unilateral','Curl unilateral en polea','Tríceps sobre cabeza','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
-function isUnilateral(name){return false} // Quincho prefiere un solo campo de repeticiones (2026-12-22)
+function isUnilateral(name){return UNILATERAL.has(name)||/unilateral|por pierna|por lado/i.test(name||'')}
 const PER_SIDE=new Set(['Curl inclinado','Curl unilateral en polea','Patada de glúteo en máquina','Patada de glúteo en polea','Sentadilla búlgara','Curl femoral de pie','Flexión lateral en polea','Remo con mancuerna']);
 function sideReps(st,s,target,name){const sd=st.sides&&st.sides[s];if(sd)return sd;
  if(PER_SIDE.has(name))return[target||0,target||0];
@@ -554,14 +554,15 @@ function renderEntreno(){
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}${i>=plan.ex.length-extras.length&&extras.length?'<button class="mini" data-extra-remove="'+(i-(plan.ex.length-extras.length))+'" aria-label="Quitar ejercicio añadido">✕</button>':''}</div>
     ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
-    <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button></div>
+    <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button>
+    <button class="secondary" data-uni-toggle="${i}">${(u0.uniMode&&u0.uniMode[ex[0]])?'Unilateral (izq + der)':'Simultáneo'}</button></div>
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
     <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
-    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${isUnilateral(ex[0])||isUnilateral(ex[1])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
+    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${(u0.uniMode&&u0.uniMode[ex[0]])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
       <div class="stepper"><button data-step="${i}:${s}:w:-2.5" aria-label="Menos peso">−</button><input inputmode="decimal" data-weight="${i}:${s}" value="${esc(w)}" placeholder="kg"><button data-step="${i}:${s}:w:2.5" aria-label="Más peso">+</button></div>
-      ${isUnilateral(ex[0])||isUnilateral(ex[1])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
+      ${(u0.uniMode&&u0.uniMode[ex[0]])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
       :`<div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>`}
       <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}
     <label>RIR final</label><input type="text" inputmode="decimal" data-rir="${i}" value="${esc(st.rir)}" placeholder="${esc(suggestedRir(ex[0],selectedDate))}">
@@ -662,6 +663,12 @@ function renderEntreno(){
       if(nw&&cw&&cw.value)nw.value=cw.value;
       if(nr&&cr&&cr.value)nr.value=cr.value;
       ['repL','repR'].forEach(k=>{const n=document.querySelector(`[data-${k}="${i}:${s+1}"]`),c=document.querySelector(`[data-${k}="${i}:${s}"]`);if(n&&c&&c.value)n.value=c.value});}
+  });
+  document.querySelectorAll('[data-uni-toggle]').forEach(b=>b.onclick=()=>{
+    captureDrafts();
+    const i=Number(b.dataset.uniToggle),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
+    const x=unified(store);x.uniMode=x.uniMode||{};x.uniMode[ex[0]]=!x.uniMode[ex[0]];
+    saveUnified(store,x);pendingFocus='[data-ex="'+i+'"]';render();
   });
   document.querySelectorAll('[data-dup-side]').forEach(b=>b.onclick=()=>{
     const[i,s]=b.dataset.dupSide.split(':');
