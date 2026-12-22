@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.4.7 — entreno + nutrición, offline.
+/* JC App Única V1.5.0 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.4.7';
+const VERSION='1.5.0';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -733,6 +733,7 @@ function renderNutricion(){
   let html=warnCard()+`<section class="hero"><div class="eyebrow">Objetivo del día</div><h2>${t.kcal?t.kcal.toLocaleString('es-ES')+' kcal':'Día flexible'}</h2>
   <p>Proteína ${t.p} g${t.kcal?' · Hidratos '+t.c+' g · Grasas '+t.f+' g':''}. ${selectedDate>='2027-01-04'?'Proyecto Junio 2027: déficit ligero, ajuste entre semana y findes sociales protegidos.':'Menús de Nutrition V9.17.0.'}</p>
   <p class="muted">Toca <b>⇄</b> en cualquier alimento para ver equivalencias con pesos, o elige otro alimento y ajusta los gramos.</p>
+  <label class="check"><input type="checkbox" id="autoAdjust" ${u.autoAdjust?'checked':''}><span><b>Ajuste automático de macros</b>: si cambias cantidades, compenso en la misma comida para volver al objetivo</span></label>
   <div class="bar"><i style="width:${proteinDone(selectedDate)}%"></i></div><p class="muted">Menú completado: ${proteinDone(selectedDate)} %</p>
   ${(()=>{const orig={kcal:0,p:0,c:0,f:0},now={kcal:0,p:0,c:0,f:0};
     meals.forEach((meal,i)=>{const o=mealMacros(meal[1]);orig.kcal+=o.kcal;orig.p+=o.p;orig.c+=o.c;orig.f+=o.f;
@@ -773,7 +774,8 @@ function renderNutricion(){
     ${(added[i]||[]).map((x,k)=>`<li><span class="grow"><b>${esc(x)}</b> <span class="muted">añadido</span></span>
     <button class="mini" data-added-remove="${i}:${k}" aria-label="Quitar ${esc(x)}">✕</button></li>`).join('')}
     </ul>
-    <div class="row" style="margin-top:10px"><button class="secondary" data-add-open="${i}">＋ Añadir alimento</button></div>
+    <div class="row" style="margin-top:10px"><button class="secondary" data-add-open="${i}">＋ Añadir alimento</button>
+    ${Math.abs(mm.kcal-mo.kcal)>=20||Math.abs(mm.p-mo.p)>=4?`<button class="secondary" data-adjust="${i}">⚖️ Ajustar al objetivo</button>`:''}</div>
     ${openAdd===i?`<div class="swapbox"><label>Alimento nuevo</label>
     <select id="addFood">${FOODS.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select>
     <div class="stepper" style="margin-top:10px"><button id="addMinus" aria-label="Menos gramos">−</button><input id="addGrams" inputmode="numeric" value="100"><button id="addPlus" aria-label="Más gramos">+</button></div>
@@ -794,7 +796,36 @@ function renderNutricion(){
   <p id="stResult" style="font-size:19px"></p>
   <p class="muted">Orientativo: la carne pierde ~28 % al cocinarse, el pescado ~20 %; el arroz seco triplica casi su peso cocido y la pasta algo más del doble. El congelado incluye algo de glaseado de hielo.</p></section>`;
   $('#app').innerHTML=html;
-  const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;saveUnified(store,x);openSwap=null;render()};
+  const autoAdjustMeal=(x,i,excludeJ)=>{
+    const meal=meals[i],sw=(x.swaps&&x.swaps[selectedDate])||{},om=(x.omitted&&x.omitted[selectedDate])||{},
+      ad=(x.added&&x.added[selectedDate])||{},qt=(x.qty&&x.qty[selectedDate])||{};
+    const eff=()=>meal[1].map((t,j)=>om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)).filter(Boolean).concat(ad[i]||[]);
+    const orig=mealMacros(meal[1]);let now=mealMacros(eff());
+    let diffK=now.kcal-orig.kcal,diffP=now.p-orig.p;const changes=[];
+    const items=meal[1].map((t,j)=>({j,text:om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)})).filter(o=>o.text&&o.j!==excludeJ)
+      .map(o=>({...o,parsed:parseItem(o.text)})).filter(o=>o.parsed.food&&o.parsed.grams);
+    const apply=(o,newG)=>{newG=Math.max(0,Math.round(newG/5)*5);
+      x.qty=x.qty||{};x.qty[selectedDate]=x.qty[selectedDate]||{};
+      x.qty[selectedDate][i+':'+o.j]=newG+' g '+o.parsed.food[1].toLowerCase();
+      changes.push(o.parsed.food[1]+' → '+newG+' g');return newG-o.parsed.grams};
+    if(Math.abs(diffP)>=4){
+      const o=items.filter(o=>['proteina','lacteo'].includes(o.parsed.food[2])&&o.parsed.food[4]>8)
+        .sort((a,b2)=>b2.parsed.grams-a.parsed.grams)[0];
+      if(o){const dG=apply(o,o.parsed.grams-diffP/(o.parsed.food[4]/100));diffK+=dG*o.parsed.food[3]/100}
+    }
+    if(Math.abs(diffK)>=20){
+      const o=items.filter(o=>o.parsed.food[2]==='hidrato').sort((a,b2)=>b2.parsed.grams-a.parsed.grams)[0];
+      if(o)apply(o,o.parsed.grams-diffK/(o.parsed.food[3]/100));
+    }
+    return changes;
+  };
+  const maybeAuto=(x,i,excludeJ)=>{if(x.autoAdjust)autoAdjustMeal(x,i,excludeJ)};
+  const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;maybeAuto(x,Number(key.split(':')[0]),Number(key.split(':')[1]));saveUnified(store,x);openSwap=null;render()};
+  const aa=$('#autoAdjust');if(aa)aa.onchange=()=>{const x=unified(store);x.autoAdjust=aa.checked;saveUnified(store,x)};
+  document.querySelectorAll('[data-adjust]').forEach(btn=>btn.onclick=()=>{
+    const x=unified(store);const ch=autoAdjustMeal(x,Number(btn.dataset.adjust),-1);saveUnified(store,x);render();
+    if(ch.length)alert('Ajustado: '+ch.join(' · '));else alert('Ya está en el objetivo o no hay alimento para compensar en esta comida.');
+  });
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{
     const[i,j,dir]=b.dataset.qty.split(':').map(Number),key=i+':'+j;
     const x=unified(store);x.qty=x.qty||{};x.qty[selectedDate]=x.qty[selectedDate]||{};
@@ -803,9 +834,9 @@ function renderNutricion(){
     let grams,label;
     if(parsed.food[0]==='huevo'){const units=Math.max(1,Math.round(parsed.grams/50)+dir);grams=units*50;label=units+(units===1?' huevo':' huevos')}
     else{const step=parsed.grams>=200?25:10;grams=Math.max(step,parsed.grams+dir*step);label=grams+' g '+parsed.food[1].toLowerCase()}
-    x.qty[selectedDate][key]=label;saveUnified(store,x);render();
+    x.qty[selectedDate][key]=label;maybeAuto(x,i,j);saveUnified(store,x);render();
   });
-  document.querySelectorAll('[data-omit]').forEach(b=>b.onclick=()=>{const x=unified(store);x.omitted=x.omitted||{};x.omitted[selectedDate]=x.omitted[selectedDate]||{};x.omitted[selectedDate][b.dataset.omit]=true;saveUnified(store,x);openSwap=null;render()});
+  document.querySelectorAll('[data-omit]').forEach(b=>b.onclick=()=>{const x=unified(store);x.omitted=x.omitted||{};x.omitted[selectedDate]=x.omitted[selectedDate]||{};x.omitted[selectedDate][b.dataset.omit]=true;maybeAuto(x,Number(b.dataset.omit.split(':')[0]),Number(b.dataset.omit.split(':')[1]));saveUnified(store,x);openSwap=null;render()});
   document.querySelectorAll('[data-omit-undo]').forEach(b=>b.onclick=()=>{const x=unified(store);if(x.omitted&&x.omitted[selectedDate])delete x.omitted[selectedDate][b.dataset.omitUndo];saveUnified(store,x);render()});
   document.querySelectorAll('[data-added-remove]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.addedRemove.split(':').map(Number);const x=unified(store);if(x.added&&x.added[selectedDate]&&x.added[selectedDate][i])x.added[selectedDate][i].splice(k,1);saveUnified(store,x);render()});
   document.querySelectorAll('[data-add-open]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.addOpen);openAdd=openAdd===i?null:i;render()});
@@ -815,7 +846,7 @@ function renderNutricion(){
     const x=unified(store);x.added=x.added||{};x.added[selectedDate]=x.added[selectedDate]||{};
     x.added[selectedDate][b.dataset.addApply]=x.added[selectedDate][b.dataset.addApply]||[];
     x.added[selectedDate][b.dataset.addApply].push(g+' g '+f[1].toLowerCase());
-    saveUnified(store,x);openAdd=null;render();
+    maybeAuto(x,Number(b.dataset.addApply),-1);saveUnified(store,x);openAdd=null;render();
   });
   const addPreview=()=>{const f=foodByKey($('#addFood')?.value),g=Number($('#addGrams')?.value)||0,el=$('#addPreview');
     if(f&&el){const m=macrosFor(f,g);el.textContent=g+' g de '+f[1].toLowerCase()+' ≈ '+m.kcal+' kcal · P '+m.p+' g · H '+m.c+' g · G '+m.f+' g'}};
