@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.5.2 — entreno + nutrición, offline.
+/* JC App Única V1.5.3 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.5.2';
+const VERSION='1.5.3';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -206,6 +206,79 @@ function mealMacros(items){
   items.forEach(it=>{const{food,grams}=parseItem(it);const m=macrosFor(food,grams);tot.kcal+=m.kcal;tot.p+=m.p;tot.c+=m.c;tot.f+=m.f});
   tot.p=Math.round(tot.p);tot.c=Math.round(tot.c);tot.f=Math.round(tot.f);
   return tot;
+}
+
+/* Ajuste automático de macros: compensa en la misma comida sin tocar nunca
+   un alimento cambiado por el usuario. Lo que compensa la app queda en
+   x.comp[fecha][comida] para poder restaurarlo tal cual si el cambio del
+   usuario desaparece. */
+function compLedger(x,date,i){return (x.comp&&x.comp[date]&&x.comp[date][i])||{}}
+function userChangedJs(x,date,meal,i){
+  const ledger=compLedger(x,date,i);
+  return meal[1].map((_,j)=>j).filter(j=>!(j in ledger)&&(
+    (x.qty&&x.qty[date]&&x.qty[date][i+':'+j])||
+    (x.swaps&&x.swaps[date]&&x.swaps[date][i+':'+j])||
+    (x.omitted&&x.omitted[date]&&x.omitted[date][i+':'+j])));
+}
+function clearCompensation(x,date,i,j,dropQty){
+  if(x.comp&&x.comp[date]&&x.comp[date][i])delete x.comp[date][i][j];
+  if(dropQty&&x.qty&&x.qty[date])delete x.qty[date][i+':'+j];
+}
+function autoAdjustMealState(x,date,meal,i,excludeJ){
+  const sw=(x.swaps&&x.swaps[date])||{},om=(x.omitted&&x.omitted[date])||{},
+    ad=(x.added&&x.added[date])||{},qt=(x.qty&&x.qty[date])||{};
+  const eff=()=>meal[1].map((t,j)=>om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)).filter(Boolean).concat(ad[i]||[]);
+  const orig=mealMacros(meal[1]);const now=mealMacros(eff());
+  let diffK=now.kcal-orig.kcal,diffP=now.p-orig.p;const changes=[];
+  const excluded=new Set([...(Array.isArray(excludeJ)?excludeJ:[excludeJ]),...userChangedJs(x,date,meal,i)]);
+  const items=meal[1].map((t,j)=>({j,text:om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t),origGrams:parseItem(t).grams}))
+    .filter(o=>o.text&&!excluded.has(o.j))
+    .map(o=>({...o,parsed:parseItem(o.text)})).filter(o=>o.parsed.food&&o.parsed.grams);
+  const floorFor=f=>f[0]==='wasa'?10:f[2]==='grasa'?5:20;
+  const apply=(o,wanted)=>{
+    const cap=Math.max(o.origGrams*2,o.origGrams+50);
+    let newG=Math.min(cap,Math.max(floorFor(o.parsed.food),Math.round(wanted/5)*5));
+    if(newG===o.parsed.grams)return 0;
+    if((wanted<o.parsed.grams&&newG>o.parsed.grams)||(wanted>o.parsed.grams&&newG<o.parsed.grams))return 0;
+    x.qty=x.qty||{};x.qty[date]=x.qty[date]||{};
+    x.comp=x.comp||{};x.comp[date]=x.comp[date]||{};x.comp[date][i]=x.comp[date][i]||{};
+    if(!(o.j in x.comp[date][i]))x.comp[date][i][o.j]=x.qty[date][i+':'+o.j]||null;
+    x.qty[date][i+':'+o.j]=newG+' g '+o.parsed.food[1].toLowerCase();
+    changes.push(o.parsed.food[1]+' → '+newG+' g');
+    const dG=newG-o.parsed.grams;o.parsed.grams=newG;return dG;
+  };
+  if(Math.abs(diffP)>=4){
+    const cands=items.filter(o=>['proteina','lacteo'].includes(o.parsed.food[2])&&o.parsed.food[4]>8&&o.parsed.food[0]!=='huevo')
+      .sort((a,b)=>b.parsed.grams-a.parsed.grams);
+    for(const o of cands){
+      if(Math.abs(diffP)<4)break;
+      const dG=apply(o,o.parsed.grams-diffP/(o.parsed.food[4]/100));
+      diffP+=dG*o.parsed.food[4]/100;diffK+=dG*o.parsed.food[3]/100;
+    }
+  }
+  if(Math.abs(diffK)>=20){
+    const cands=[...items.filter(o=>o.parsed.food[2]==='hidrato'),...items.filter(o=>o.parsed.food[2]==='fruta')]
+      .sort((a,b)=>(a.parsed.food[2]===b.parsed.food[2]?b.parsed.grams-a.parsed.grams:a.parsed.food[2]==='hidrato'?-1:1));
+    for(const o of cands){
+      if(Math.abs(diffK)<20)break;
+      const dG=apply(o,o.parsed.grams-diffK/(o.parsed.food[3]/100));
+      diffK+=dG*o.parsed.food[3]/100;
+    }
+  }
+  return changes;
+}
+function maybeAutoState(x,date,meals,i,excludeJ){
+  const ledger=compLedger(x,date,i);
+  const userChanged=userChangedJs(x,date,meals[i],i).length>0
+    ||((x.added&&x.added[date]&&x.added[date][i]||[]).length>0);
+  if(!userChanged&&Object.keys(ledger).length){
+    Object.entries(ledger).forEach(([j,prev])=>{
+      if(prev)x.qty[date][i+':'+j]=prev;
+      else if(x.qty&&x.qty[date])delete x.qty[date][i+':'+j];
+    });
+    delete x.comp[date][i];return;
+  }
+  if(x.autoAdjust)autoAdjustMealState(x,date,meals[i],i,excludeJ);
 }
 
 
@@ -446,7 +519,7 @@ function plateCalc(total,bar){bar=bar||20;let side=(Number(total)-bar)/2;if(!(si
   discs.forEach(d=>{const n=Math.floor(side/d+1e-9);if(n>0){out.push(n+'×'+String(d).replace('.',','));side=Math.round((side-n*d)*100)/100}});
   return{discs:out,rest:side}}
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,LIBRARY,searchLibrary,isUnilateral,sideReps,
+  module.exports={VERSION,ROUTINE,CHRISTMAS,REST_DATES,MENUS,MENUS_JUNE,targetsFor,planForDate,menusForDate,suggestedRir,isReentry,migrate,restorePreBackup,exportBackup,importBackup,snapshotStorage,loadHistory,sessionsFor,lastFor,exerciseState,storeExercise,advice,bestMark,iso,dayName,FOODS,foodByKey,parseItem,macrosFor,equivalentGrams,alternativesFor,mealMacros,VARIANTS,variantsFor,effectiveExercise,stateConvert,stateLine,STATE_YIELD,est1RM,sessionVolume,plateCalc,LIBRARY,searchLibrary,isUnilateral,sideReps,autoAdjustMealState,maybeAutoState,userChangedJs,clearCompensation,
   KEYS:{HISTORY_KEY,UNIFIED_KEY,PRE_BACKUP_KEY,MIGRATED_KEY}};
 }
 
@@ -534,14 +607,19 @@ function renderEntreno(){
   <div class="row"><button class="secondary" id="prevDay">← Día anterior</button><button class="secondary" id="todayBtn">Hoy</button><button class="secondary" id="nextDay">Día siguiente →</button></div></section>
   <div class="timer" id="timerBox"><span class="muted" id="timerLabel">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
   const u0=unified(store);
+  const setsFor=ex=>{const n=u0.setCount&&u0.setCount[selectedDate]&&u0.setCount[selectedDate][ex[0]];return n?Math.min(8,Math.max(1,n)):ex[2]};
+  const removedEx=(u0.removedEx&&u0.removedEx[selectedDate])||[];
   let order=(u0.exOrder&&u0.exOrder[selectedDate])||plan.ex.map((_,i)=>i);
-  order=order.filter(i=>plan.ex[i]);plan.ex.forEach((_,i)=>{if(!order.includes(i))order.push(i)});
+  order=order.filter(i=>plan.ex[i]&&!removedEx.includes(plan.ex[i][0]));plan.ex.forEach((_,i)=>{if(!order.includes(i)&&!removedEx.includes(plan.ex[i][0]))order.push(i)});
   order.forEach((i,pos)=>{
     const baseEx=plan.ex[i],ex=effectiveExercise(store,selectedDate,baseEx);
     const isVariant=ex[0]!==baseEx[0];
     let st=exerciseState(store,selectedDate,day,ex);
     const draft=u0.drafts&&u0.drafts[selectedDate]&&u0.drafts[selectedDate][ex[0]];
     if(draft&&!st.completed)st={...st,...draft,completed:false};
+    const nSets=setsFor(ex);
+    while(st.weights.length<nSets){st.weights.push(st.weights[st.weights.length-1]||'');st.reps.push(st.reps[st.reps.length-1]??ex[3]);st.done.push(false);if(st.sides)st.sides.push(st.sides[st.sides.length-1]||[0,0])}
+    st.weights=st.weights.slice(0,nSets);st.reps=st.reps.slice(0,nSets);st.done=st.done.slice(0,nSets);if(st.sides)st.sides=st.sides.slice(0,nSets);
     const last=lastFor(store,ex[0]);
     if(st.completed&&!expandedDone.has('ex:'+selectedDate+':'+i)){
       html+=`<section class="exercise done" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
@@ -550,12 +628,15 @@ function renderEntreno(){
       return;
     }
     html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
-    <div class="target">Objetivo · ${ex[2]} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
+    <div class="target">Objetivo · ${nSets} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}${i>=plan.ex.length-extras.length&&extras.length?'<button class="mini" data-extra-remove="'+(i-(plan.ex.length-extras.length))+'" aria-label="Quitar ejercicio añadido">✕</button>':''}</div>
     ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
     <div class="row" style="margin:8px 0"><button class="secondary" data-variant-open="${i}">⇄ Variante si está ocupado</button>
-    <button class="secondary" data-uni-toggle="${i}">${(u0.uniMode&&u0.uniMode[ex[0]])?'Unilateral (izq + der)':'Simultáneo'}</button></div>
+    <button class="secondary" data-uni-toggle="${i}">${(u0.uniMode&&u0.uniMode[ex[0]])?'Unilateral (izq + der)':'Simultáneo'}</button>
+    <button class="secondary" data-sets="${i}:-1" ${nSets<=1?'disabled':''}>− Serie</button>
+    <button class="secondary" data-sets="${i}:1" ${nSets>=8?'disabled':''}>+ Serie</button>
+    <button class="secondary" data-ex-remove="${i}">✕ Quitar</button></div>
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
     <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
@@ -572,6 +653,7 @@ function renderEntreno(){
     <details><summary><b>Historial de ${esc(ex[1])}</b></summary>${sessionsFor(store,ex[0]).slice(-6).reverse().map(([d,v])=>`<p class="muted">${esc(d)} · ${esc((v.weights||[]).join('/')||v.weight||'-')} kg · ${esc((v.reps||[]).join('/'))} · RIR ${esc(v.rir||'-')}${v.pain?' · ⚠️ dolor':''}</p>`).join('')||'<p class="muted">Sin sesiones registradas todavía.</p>'}</details>
     <button class="primary" data-save="${i}" style="margin-top:12px">Guardar ejercicio</button></section>`;
   });
+  if(removedEx.length)html+=`<section class="card"><h3>Ejercicios quitados hoy</h3>${removedEx.map(k=>{const e=plan.ex.find(x=>x[0]===k);return e?`<div class="meal" style="padding:6px 0"><span class="grow">${esc(e[1])}</span><button class="mini" data-ex-restore="${esc(k)}">↩ Recuperar</button></div>`:''}).join('')}</section>`;
   html+=`<section class="card"><h3>Biblioteca de ejercicios</h3><p class="muted">${LIBRARY.length} ejercicios y actividades. Busca por nombre, grupo o material y añade a la sesión de hoy.</p>
   <input type="search" id="libSearch" placeholder="Buscar: remo, polea, glúteo..." style="width:100%">
   <div class="row" style="flex-wrap:wrap;margin-top:10px">${LIB_MUSCLES.map(m=>`<button class="mini" data-lib-muscle="${m}">${m}</button>`).join('')}</div>
@@ -624,7 +706,7 @@ function renderEntreno(){
     order.forEach(i=>{
       const ex=effectiveExercise(store,selectedDate,plan.ex[i]);
       const weights=[],reps=[],done=[],sides=[];
-      for(let s=0;s<ex[2];s++){
+      for(let s=0;s<setsFor(ex);s++){
         const w=document.querySelector(`[data-weight="${i}:${s}"]`),r=document.querySelector(`[data-rep="${i}:${s}"]`),d=document.querySelector(`[data-done="${i}:${s}"]`);
         const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
         if(!w)return;weights.push(w.value.trim());
@@ -672,6 +754,28 @@ function renderEntreno(){
     const x=unified(store);x.uniMode=x.uniMode||{};x.uniMode[ex[0]]=!x.uniMode[ex[0]];
     saveUnified(store,x);pendingFocus='[data-ex="'+i+'"]';render();
   });
+  document.querySelectorAll('[data-sets]').forEach(b=>b.onclick=()=>{
+    captureDrafts();
+    const[i,dir]=b.dataset.sets.split(':').map(Number),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
+    const x=unified(store);x.setCount=x.setCount||{};x.setCount[selectedDate]=x.setCount[selectedDate]||{};
+    const cur=(x.setCount[selectedDate][ex[0]]||ex[2])+dir;
+    x.setCount[selectedDate][ex[0]]=Math.min(8,Math.max(1,cur));
+    saveUnified(store,x);pendingFocus='[data-ex="'+i+'"]';render();
+  });
+  document.querySelectorAll('[data-ex-remove]').forEach(b=>b.onclick=()=>{
+    captureDrafts();
+    const i=Number(b.dataset.exRemove);
+    const x=unified(store);
+    if(i>=plan.ex.length-extras.length&&extras.length){x.extraEx[selectedDate].splice(i-(plan.ex.length-extras.length),1)}
+    else{x.removedEx=x.removedEx||{};x.removedEx[selectedDate]=x.removedEx[selectedDate]||[];
+      if(!x.removedEx[selectedDate].includes(plan.ex[i][0]))x.removedEx[selectedDate].push(plan.ex[i][0])}
+    saveUnified(store,x);render();
+  });
+  document.querySelectorAll('[data-ex-restore]').forEach(b=>b.onclick=()=>{
+    const x=unified(store);
+    if(x.removedEx&&x.removedEx[selectedDate])x.removedEx[selectedDate]=x.removedEx[selectedDate].filter(k=>k!==b.dataset.exRestore);
+    saveUnified(store,x);render();
+  });
   document.querySelectorAll('[data-dup-side]').forEach(b=>b.onclick=()=>{
     const[i,s]=b.dataset.dupSide.split(':');
     const l=document.querySelector(`[data-repL="${i}:${s}"]`),r=document.querySelector(`[data-repR="${i}:${s}"]`);
@@ -680,7 +784,7 @@ function renderEntreno(){
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.save),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
     const weights=[],reps=[],done=[],sides=[];
-    for(let s=0;s<ex[2];s++){
+    for(let s=0;s<setsFor(ex);s++){
       weights.push(document.querySelector(`[data-weight="${i}:${s}"]`).value.trim());
       const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
       if(rl&&rr){const L=Number(rl.value)||0,R=Number(rr.value)||0;sides.push([L,R]);reps.push(L+R)}
@@ -796,50 +900,10 @@ function renderNutricion(){
   <p id="stResult" style="font-size:19px"></p>
   <p class="muted">Orientativo: la carne pierde ~28 % al cocinarse, el pescado ~20 %; el arroz seco triplica casi su peso cocido y la pasta algo más del doble. El congelado incluye algo de glaseado de hielo.</p></section>`;
   $('#app').innerHTML=html;
-  const autoAdjustMeal=(x,i,excludeJ)=>{
-    const meal=meals[i],sw=(x.swaps&&x.swaps[selectedDate])||{},om=(x.omitted&&x.omitted[selectedDate])||{},
-      ad=(x.added&&x.added[selectedDate])||{},qt=(x.qty&&x.qty[selectedDate])||{};
-    const eff=()=>meal[1].map((t,j)=>om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)).filter(Boolean).concat(ad[i]||[]);
-    const orig=mealMacros(meal[1]);let now=mealMacros(eff());
-    let diffK=now.kcal-orig.kcal,diffP=now.p-orig.p;const changes=[];
-    const excluded=new Set(Array.isArray(excludeJ)?excludeJ:[excludeJ]);
-    const items=meal[1].map((t,j)=>({j,text:om[i+':'+j]?null:(qt[i+':'+j]||sw[i+':'+j]||t)})).filter(o=>o.text&&!excluded.has(o.j))
-      .map(o=>({...o,parsed:parseItem(o.text)})).filter(o=>o.parsed.food&&o.parsed.grams);
-    const apply=(o,newG)=>{newG=Math.max(20,Math.round(newG/5)*5);
-      x.qty=x.qty||{};x.qty[selectedDate]=x.qty[selectedDate]||{};
-      x.comp=x.comp||{};x.comp[selectedDate]=x.comp[selectedDate]||{};x.comp[selectedDate][i]=x.comp[selectedDate][i]||{};
-      if(!(o.j in x.comp[selectedDate][i]))x.comp[selectedDate][i][o.j]=x.qty[selectedDate][i+':'+o.j]||null;
-      x.qty[selectedDate][i+':'+o.j]=newG+' g '+o.parsed.food[1].toLowerCase();
-      changes.push(o.parsed.food[1]+' → '+newG+' g');return newG-o.parsed.grams};
-    if(Math.abs(diffP)>=4){
-      const o=items.filter(o=>['proteina','lacteo'].includes(o.parsed.food[2])&&o.parsed.food[4]>8&&o.parsed.food[0]!=='huevo')
-        .sort((a,b2)=>b2.parsed.grams-a.parsed.grams)[0];
-      if(o){const dG=apply(o,o.parsed.grams-diffP/(o.parsed.food[4]/100));diffK+=dG*o.parsed.food[3]/100}
-    }
-    if(Math.abs(diffK)>=20){
-      const o=items.filter(o=>o.parsed.food[2]==='hidrato').sort((a,b2)=>b2.parsed.grams-a.parsed.grams)[0];
-      if(o)apply(o,o.parsed.grams-diffK/(o.parsed.food[3]/100));
-    }
-    return changes;
-  };
-  const maybeAuto=(x,i,excludeJ)=>{
-    const ledger=(x.comp&&x.comp[selectedDate]&&x.comp[selectedDate][i])||{};
-    const userChanged=meals[i][1].some((_,j)=>!(j in ledger)&&(
-      (x.qty&&x.qty[selectedDate]&&x.qty[selectedDate][i+':'+j])||
-      (x.swaps&&x.swaps[selectedDate]&&x.swaps[selectedDate][i+':'+j])||
-      (x.omitted&&x.omitted[selectedDate]&&x.omitted[selectedDate][i+':'+j])))
-      ||((x.added&&x.added[selectedDate]&&x.added[selectedDate][i]||[]).length>0);
-    if(!userChanged&&Object.keys(ledger).length){
-      Object.entries(ledger).forEach(([j,prev])=>{
-        if(prev)x.qty[selectedDate][i+':'+j]=prev;
-        else if(x.qty&&x.qty[selectedDate])delete x.qty[selectedDate][i+':'+j];
-      });
-      delete x.comp[selectedDate][i];return;
-    }
-    if(x.autoAdjust)autoAdjustMeal(x,i,excludeJ);
-  };
-  const changedJs=(x,i)=>meals[i][1].map((_,j)=>j).filter(j=>(x.qty&&x.qty[selectedDate]&&x.qty[selectedDate][i+':'+j])||(x.swaps&&x.swaps[selectedDate]&&x.swaps[selectedDate][i+':'+j]));
-  const applySwap=(key,label)=>{const x=unified(store);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;maybeAuto(x,Number(key.split(':')[0]),Number(key.split(':')[1]));saveUnified(store,x);openSwap=null;render()};
+  const autoAdjustMeal=(x,i,excludeJ)=>autoAdjustMealState(x,selectedDate,meals[i],i,excludeJ);
+  const maybeAuto=(x,i,excludeJ)=>maybeAutoState(x,selectedDate,meals,i,excludeJ);
+  const changedJs=(x,i)=>userChangedJs(x,selectedDate,meals[i],i);
+  const applySwap=(key,label)=>{const x=unified(store);const[ai,aj]=key.split(':').map(Number);clearCompensation(x,selectedDate,ai,aj,true);x.swaps=x.swaps||{};x.swaps[selectedDate]=x.swaps[selectedDate]||{};x.swaps[selectedDate][key]=label;maybeAuto(x,ai,aj);saveUnified(store,x);openSwap=null;render()};
   const aa=$('#autoAdjust');if(aa)aa.onchange=()=>{const x=unified(store);x.autoAdjust=aa.checked;if(aa.checked)meals.forEach((_,i)=>autoAdjustMeal(x,i,changedJs(x,i)));saveUnified(store,x);render()};
   document.querySelectorAll('[data-adjust]').forEach(btn=>btn.onclick=()=>{
     const x=unified(store);const mi=Number(btn.dataset.adjust);const ch=autoAdjustMeal(x,mi,changedJs(x,mi));saveUnified(store,x);render();
