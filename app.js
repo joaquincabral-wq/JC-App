@@ -598,9 +598,9 @@ function startTimer(sec,label){
 }
 function renderEntreno(){
   setTitle('Entreno',fmtDate(selectedDate));
-  const plan=planForDate(selectedDate),day=dayName(selectedDate),notes=readJSON(store,NOTES_KEY,{});
+  const basePlan=planForDate(selectedDate),day=dayName(selectedDate),notes=readJSON(store,NOTES_KEY,{});
   const extras=(unified(store).extraEx&&unified(store).extraEx[selectedDate])||[];
-  if(extras.length)plan.ex=plan.ex.concat(extras);
+  const plan={...basePlan,ex:[...basePlan.ex,...extras]};
   let html=warnCard()+`<section class="hero"><div class="eyebrow">${esc(day)} · ${esc(selectedDate)}</div><h2>${esc(plan.title)}</h2>
   <p>${plan.ex.length?'Marca cada serie hecha y el descanso arranca solo. Precarga de tu última sesión registrada.':'Sin gimnasio hoy. Esquí, descanso o actividad suave; cero compensaciones.'}</p>
   ${plan.ex.length?(()=>{const sv=sessionVolume(store,selectedDate);return sv.sets?`<p class="muted">Sesión: <b>${sv.sets} series hechas</b> · volumen <b>${sv.vol.toLocaleString('es-ES')} kg</b></p>`:''})():''}
