@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.6.1 — entreno + nutrición, offline.
+/* JC App Única V1.6.2 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.6.1';
+const VERSION='1.6.2';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -511,8 +511,9 @@ function sideReps(st,s,target,name){const sd=st.sides&&st.sides[s];if(sd)return 
  if(PER_SIDE.has(name))return[target||0,target||0];
  const total=Number(st.reps&&st.reps[s])||target||0;return[Math.ceil(total/2),Math.floor(total/2)]}
 function est1RM(weight,reps){const w=Number(String(weight).replace(',','.')),r=Number(reps);return w>0&&r>0?Math.round(w*(1+r/30)*2)/2:0}
+function isCardio(name){const e=LIBRARY.find(x=>x[0]===name);return (e&&e[1]==='Cardio')||/cinta de correr|bicicleta|elíptica|ergómetro|escaladora|caminata|natación|remo erg/i.test(name||'')}
 function sessionVolume(store,date){const h=loadHistory(store),day=h[date];let vol=0,sets=0,total=0;
-  if(day&&day.ex)Object.values(day.ex).forEach(v=>{(v.weights||[]).forEach((w,i)=>{total++;if(v.done&&v.done[i]){sets++;vol+=(Number(String(w).replace(',','.'))||0)*(Number((v.reps||[])[i])||0)}})});
+  if(day&&day.ex)Object.entries(day.ex).forEach(([name,v])=>{(v.weights||[]).forEach((w,i)=>{total++;if(v.done&&v.done[i]){sets++;if(!isCardio(name))vol+=(Number(String(w).replace(',','.'))||0)*(Number((v.reps||[])[i])||0)}})});
   return{vol:Math.round(vol),sets,total}}
 function plateCalc(total,bar){bar=bar||20;let side=(Number(total)-bar)/2;if(!(side>=0))return null;
   const discs=[25,20,15,10,5,2.5,1.25],out=[];
@@ -628,7 +629,7 @@ function renderEntreno(){
       return;
     }
     html+=`<section class="exercise ${st.completed?'done':''}" data-ex="${i}"><div class="exhead"><div class="grow"><h3>${pos+1}. ${esc(ex[1])}</h3>
-    <div class="target">Objetivo · ${nSets} × ${ex[3]} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
+    <div class="target">Objetivo · ${nSets} × ${ex[3]}${isCardio(ex[0])?' min':''} · descanso ${ex[4]} s · RIR ${esc(suggestedRir(ex[0],selectedDate))}${ex[5]?' · '+esc(ex[5]):''}</div></div>
     <div class="movebtns"><button class="mini" data-move="${pos}:-1" ${pos===0?'disabled':''} aria-label="Subir ${esc(ex[1])}">↑</button><button class="mini" data-move="${pos}:1" ${pos===order.length-1?'disabled':''} aria-label="Bajar ${esc(ex[1])}">↓</button></div>
     ${st.completed?'<span class="badge">HECHO</span><button class="mini" data-expand="ex:'+i+'" aria-label="Contraer">Contraer ▴</button>':''}${i>=plan.ex.length-extras.length&&extras.length?'<button class="mini" data-extra-remove="'+(i-(plan.ex.length-extras.length))+'" aria-label="Quitar ejercicio añadido">✕</button>':''}</div>
     ${isVariant?`<p class="muted">Variante de ${esc(baseEx[1])} · mismas series y RIR, historial propio. <button class="mini" data-variant-undo="${i}">↩ Original</button></p>`:''}
@@ -640,12 +641,17 @@ function renderEntreno(){
     ${openVariant===i?`<div class="swapbox"><p class="muted">Mismo patrón, ${ex[2]} series · RIR ${esc(suggestedRir(baseEx[0],selectedDate))}. Lo ya registrado hoy no se toca.</p>
     <div class="altgrid">${variantsFor(baseEx,selectedDate).map(v=>`<button class="alt" data-variant-apply="${i}:${esc(v[0])}|${esc(v[1])}|${v[2]||''}|${esc(v[3]||'')}"><b style="font-size:19px">${esc(v[1])}</b><small>${ex[2]} × ${v[2]||ex[3]}${v[3]?' '+esc(v[3]):''} · historial propio</small></button>`).join('')||'<p class="muted">Sin variantes para este ejercicio.</p>'}</div></div>`:''}
     ${last?`<p class="muted">Anterior (${esc(last[0])}): <b>${esc((last[1].weights||[]).join('/')||last[1].weight||'-')} kg</b> · ${esc((last[1].reps||[]).join('/'))} · RIR ${esc(last[1].rir||'-')}</p>`:''}
-    <div class="labels"><span>Serie</span><span>Peso kg</span><span>${(u0.uniMode&&u0.uniMode[ex[0]])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
+    ${isCardio(ex[0])?`<div class="labels"><span>Serie</span><span>Tiempo (min)</span><span></span><span>Hecha</span></div>
+    ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
+      <div class="stepper"><button data-step="${i}:${s}:w:-1" aria-label="Menos minutos">−</button><input inputmode="numeric" data-weight="${i}:${s}" value="${esc(w||ex[3])}" placeholder="min"><button data-step="${i}:${s}:w:1" aria-label="Más minutos">+</button></div>
+      <span class="muted">minutos</span>
+      <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}`
+    :`<div class="labels"><span>Serie</span><span>Peso kg</span><span>${(u0.uniMode&&u0.uniMode[ex[0]])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
       <div class="stepper"><button data-step="${i}:${s}:w:-2.5" aria-label="Menos peso">−</button><input inputmode="decimal" data-weight="${i}:${s}" value="${esc(w)}" placeholder="kg"><button data-step="${i}:${s}:w:2.5" aria-label="Más peso">+</button></div>
       ${(u0.uniMode&&u0.uniMode[ex[0]])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
       :`<div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>`}
-      <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}
+      <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}`}
     <label>RIR final</label><input type="text" inputmode="decimal" data-rir="${i}" value="${esc(st.rir)}" placeholder="${esc(suggestedRir(ex[0],selectedDate))}">
     <label>Nota del ejercicio</label><textarea data-note="${i}" rows="2" placeholder="Asiento, agarre, sensaciones...">${esc(notes[ex[0]]||'')}</textarea>
     <label class="check"><input type="checkbox" data-pain="${i}" ${st.pain?'checked':''}><span>Dolor o molestia en este ejercicio</span></label>
@@ -711,7 +717,7 @@ function renderEntreno(){
         const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
         if(!w)return;weights.push(w.value.trim());
         if(rl&&rr){const L=Number(rl.value)||0,R=Number(rr.value)||0;sides.push([L,R]);reps.push(L+R)}
-        else reps.push(Number(r.value)||0);
+        else reps.push(r?Number(r.value)||0:Number(w.value)||0);
         done.push(d.classList.contains('on'));
       }
       x.drafts[selectedDate][ex[0]]={weights,reps,done,sides:sides.length?sides:null,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),pain:document.querySelector(`[data-pain="${i}"]`).checked};
@@ -788,7 +794,7 @@ function renderEntreno(){
       weights.push(document.querySelector(`[data-weight="${i}:${s}"]`).value.trim());
       const rl=document.querySelector(`[data-repL="${i}:${s}"]`),rr=document.querySelector(`[data-repR="${i}:${s}"]`);
       if(rl&&rr){const L=Number(rl.value)||0,R=Number(rr.value)||0;sides.push([L,R]);reps.push(L+R)}
-      else reps.push(Number(document.querySelector(`[data-rep="${i}:${s}"]`).value)||0);
+      else{const rEl=document.querySelector(`[data-rep="${i}:${s}"]`);reps.push(rEl?Number(rEl.value)||0:Number(weights[s])||0)}
       done.push(document.querySelector(`[data-done="${i}:${s}"]`).classList.contains('on'));
     }
     const state={weights,reps,done,sides:sides.length?sides:null,rir:document.querySelector(`[data-rir="${i}"]`).value.trim(),
