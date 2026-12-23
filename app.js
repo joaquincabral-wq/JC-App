@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.6.2 — entreno + nutrición, offline.
+/* JC App Única V1.7.1 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.6.2';
+const VERSION='1.7.1';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -607,6 +607,16 @@ function renderEntreno(){
   ${plan.ex.length?(()=>{const sv=sessionVolume(store,selectedDate);return sv.sets?`<p class="muted">Sesión: <b>${sv.sets} series hechas</b> · volumen <b>${sv.vol.toLocaleString('es-ES')} kg</b></p>`:''})():''}
   <div class="row"><button class="secondary" id="prevDay">← Día anterior</button><button class="secondary" id="todayBtn">Hoy</button><button class="secondary" id="nextDay">Día siguiente →</button></div></section>
   <div class="timer" id="timerBox"><span class="muted" id="timerLabel">Descanso</span><b id="timerNum">2:00</b><div class="row"><button class="secondary" id="timerPlus">+15 s</button><button class="secondary" id="timerSkip">Saltar</button></div></div>`;
+  html+=(()=>{const d0=new Date(selectedDate+'T12:00:00');const dow=(d0.getDay()+6)%7;d0.setDate(d0.getDate()-dow);
+    const days=[...Array(7)].map((_,k)=>{const d=new Date(d0);d.setDate(d0.getDate()+k);return iso(d)});
+    const hist=loadHistory(store);
+    return `<section class="card"><h3>Resumen de entrenos de la semana</h3>
+    <p class="muted">Semana del ${esc(fmtDate(days[0]))} al ${esc(fmtDate(days[6]))}. Toca un día para ver sus ejercicios.</p>
+    ${days.map(date=>{const pl=planForDate(date);const exs=pl.ex||[];
+      const doneN=exs.filter(e=>hist[date]&&hist[date].ex&&hist[date].ex[e[0]]&&hist[date].ex[e[0]].completed).length;
+      return `<details ${date===selectedDate?'open':''}><summary><b>${esc(dayName(date))} ${esc(date.slice(8,10))}/${esc(date.slice(5,7))}</b> · ${esc(pl.title)}${exs.length?' · '+exs.length+' ejercicios':''}${doneN?' · '+doneN+' hechos':''}</summary>
+      ${exs.length?exs.map(e=>`<p class="muted" style="margin:6px 0"><b>${esc(e[1])}</b> · ${e[2]} × ${e[3]}${isCardio(e[0])?' min':''} · descanso ${e[4]} s</p>`).join(''):'<p class="muted">Sin gimnasio: descanso, esquí o actividad suave.</p>'}</details>`}).join('')}
+    </section>`})();
   const u0=unified(store);
   const setsFor=ex=>{const n=u0.setCount&&u0.setCount[selectedDate]&&u0.setCount[selectedDate][ex[0]];return n?Math.min(8,Math.max(1,n)):ex[2]};
   const removedEx=(u0.removedEx&&u0.removedEx[selectedDate])||[];
@@ -852,6 +862,16 @@ function renderNutricion(){
     const d=(a,b)=>((a-b)>0?'+':'')+(a-b);
     return `<p class="muted">Día ahora: <b>≈ ${now.kcal} kcal · P ${now.p} g · H ${now.c} g · G ${now.f} g</b><br>Menú original: ≈ ${orig.kcal} kcal · P ${orig.p} g · H ${orig.c} g · G ${orig.f} g<br>Diferencia: ${d(now.kcal,orig.kcal)} kcal · P ${d(now.p,orig.p)} g · H ${d(now.c,orig.c)} g · G ${d(now.f,orig.f)} g</p>`})()}
   </section>`;
+  html+=(()=>{const d0=new Date(selectedDate+'T12:00:00');const dow=(d0.getDay()+6)%7;d0.setDate(d0.getDate()-dow);
+    const days=[...Array(7)].map((_,k)=>{const d=new Date(d0);d.setDate(d0.getDate()+k);return iso(d)});
+    return `<section class="card"><h3>Resumen de comidas de la semana</h3>
+    <p class="muted">Semana del ${esc(fmtDate(days[0]))} al ${esc(fmtDate(days[6]))}. Toca un día para ver sus comidas.</p>
+    ${days.map(date=>{const ms=menusForDate(date),pl=planForDate(date),tt=targetsFor(date,pl.type);
+      const stt=u.meals[date]||{};const doneN=ms.filter((_,mi)=>stt[mi]&&stt[mi].status==='done').length;
+      const tot=ms.reduce((a,m)=>{const mm=mealMacros(m[1]);a.kcal+=mm.kcal;a.p+=mm.p;return a},{kcal:0,p:0});
+      return `<details ${date===selectedDate?'open':''}><summary><b>${esc(dayName(date))} ${esc(date.slice(8,10))}/${esc(date.slice(5,7))}</b> · ${tt.kcal?tt.kcal.toLocaleString('es-ES')+' kcal':'flexible'} · P ${tt.p} g · menú ≈ ${tot.kcal} kcal · P ${tot.p} g${doneN?' · '+doneN+'/'+ms.length+' hechas':''}</summary>
+      ${ms.map(m=>`<p class="muted" style="margin:6px 0"><b>${esc(m[0])}:</b> ${esc(m[1].join(' · '))}</p>`).join('')}</details>`}).join('')}
+    </section>`})();
   meals.forEach((meal,i)=>{
     const s=st[i]||{status:'pending',substitute:''};
     const label=s.status==='done'?'HECHA':s.status==='skipped'?'OMITIDA':s.status==='substituted'?'SUSTITUIDA':'PENDIENTE';
