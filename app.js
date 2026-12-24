@@ -1,10 +1,10 @@
 'use strict';
-/* JC App Única V1.7.1 — entreno + nutrición, offline.
+/* JC App Única V1.7.2 — entreno + nutrición, offline.
    Lee y escribe las claves históricas de JC-Training y Nutrition en el
    mismo origen GitHub Pages, para no perder historial ni pesos. Lo nuevo
    (comidas marcadas, creatina, compra, cintura/fotos) vive en claves
    jcUnified* propias. */
-const VERSION='1.7.1';
+const VERSION='1.7.2';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const HISTORY_KEY='jcTrainingHistoryV1';
 const NOTES_KEY='jcTrainingExerciseNotesV1';
@@ -659,7 +659,7 @@ function renderEntreno(){
     :`<div class="labels"><span>Serie</span><span>Peso kg</span><span>${(u0.uniMode&&u0.uniMode[ex[0]])?'Reps izq + der':'Reps'}</span><span>Hecha</span></div>
     ${st.weights.map((w,s)=>`<div class="setrow"><b>S${s+1}</b>
       <div class="stepper"><button data-step="${i}:${s}:w:-2.5" aria-label="Menos peso">−</button><input inputmode="decimal" data-weight="${i}:${s}" value="${esc(w)}" placeholder="kg"><button data-step="${i}:${s}:w:2.5" aria-label="Más peso">+</button></div>
-      ${(u0.uniMode&&u0.uniMode[ex[0]])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button></div>`})()
+      ${(u0.uniMode&&u0.uniMode[ex[0]])?(()=>{const sd=sideReps(st,s,ex[3],ex[0]);return `<div class="stepper"><input inputmode="numeric" data-repL="${i}:${s}" value="${sd[0]}" aria-label="Repeticiones izquierda"><span class="muted">+</span><input inputmode="numeric" data-repR="${i}:${s}" value="${sd[1]}" aria-label="Repeticiones derecha"><button class="mini" data-dup-side="${i}:${s}" aria-label="Duplicar al otro lado" title="Duplicar al otro lado">=</button><span class="muted" data-side-total="${i}:${s}">=${sd[0]+sd[1]}</span></div>`})()
       :`<div class="stepper"><button data-step="${i}:${s}:r:-1" aria-label="Menos repeticiones">−</button><input inputmode="numeric" data-rep="${i}:${s}" value="${esc(st.reps[s])}"><button data-step="${i}:${s}:r:1" aria-label="Más repeticiones">+</button></div>`}
       <button class="setdone ${st.done[s]?'on':''}" data-done="${i}:${s}">${st.done[s]?'✓':'Hecha'}</button></div>`).join('')}`}
     <label>RIR final</label><input type="text" inputmode="decimal" data-rir="${i}" value="${esc(st.rir)}" placeholder="${esc(suggestedRir(ex[0],selectedDate))}">
@@ -763,7 +763,10 @@ function renderEntreno(){
       ['repL','repR'].forEach(k=>{const n=document.querySelector(`[data-${k}="${i}:${s+1}"]`),c=document.querySelector(`[data-${k}="${i}:${s}"]`);if(n&&c&&c.value)n.value=c.value});}
     captureDrafts();
   });
-  document.querySelectorAll('[data-weight],[data-rep],[data-repL],[data-repR],[data-rir],[data-pain]').forEach(el=>{el.oninput=()=>captureDrafts();el.onchange=()=>captureDrafts()});
+  document.querySelectorAll('[data-weight],[data-rep],[data-repL],[data-repR],[data-rir],[data-pain]').forEach(el=>{el.oninput=()=>{captureDrafts();
+    const key=el.dataset.repL||el.dataset.repR;
+    if(key){const l=document.querySelector(`[data-repL="${key}"]`),r=document.querySelector(`[data-repR="${key}"]`),t=document.querySelector(`[data-side-total="${key}"]`);
+      if(l&&r&&t)t.textContent='='+((Number(l.value)||0)+(Number(r.value)||0))}};el.onchange=()=>captureDrafts()});
   document.querySelectorAll('[data-uni-toggle]').forEach(b=>b.onclick=()=>{
     captureDrafts();
     const i=Number(b.dataset.uniToggle),ex=effectiveExercise(store,selectedDate,plan.ex[i]);
